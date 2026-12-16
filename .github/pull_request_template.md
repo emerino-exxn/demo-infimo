@@ -2,7 +2,7 @@
 Resumen del cambio.
 
 ## Issue
-Cierra #
+Closes #
 
 ## Lista de comprobación
 - [ ] El cambio parte de una Issue
