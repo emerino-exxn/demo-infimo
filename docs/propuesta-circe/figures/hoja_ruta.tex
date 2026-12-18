@@ -1,0 +1,114 @@
+\begin{figure}[hp]
+\centering
+% Una fila por paso, P1 a P13, en las tres fases del procedimiento. Lo que pasa en una parte va en una
+% píldora sobre su línea de vida; lo que va de una parte a otra, sobre su flecha. Pictogramas: una
+% clave privada, que se genera donde está y no sale; una clave pública, y un documento
+% firmado, con el sello del color de quien lo firma.
+\begin{tikzpicture}[
+    lanename/.style={nohyphen,align=center,font=\sffamily\footnotesize\bfseries,text=#1!85!black,inner sep=0pt},
+    lanesub/.style={nohyphen,align=center,font=\sffamily\scriptsize,text=figmuted,inner sep=0pt},
+    pill/.style={nohyphen,draw=#1!60,fill=white,line width=.6pt,rounded corners=1.6mm,inner xsep=1.4mm,
+      inner ysep=.9mm,font=\sffamily\scriptsize,text=figtext},
+    tok/.style={partynote,anchor=south,inner xsep=1.5pt},
+    https/.style={<->,line width=.8pt,draw=diagramserver,dash pattern=on 3pt off 1.8pt},
+    legend/.style={partylabel,text=figtext}]
+\def\E{3.2}
+\def\P{5.95}
+\def\S{8.7}
+\def\H{11.45}
+\def\D{14.4}
+% Pictogramas en el texto: clave privada y pública y documento firmado
+\newcommand{\ipriv}[1]{\tikz[baseline=-.6ex]\pic[scale=.95]{privkey=#1};}
+\newcommand{\ipub}[1]{\tikz[baseline=-.6ex]\pic[scale=.95]{pubkey=#1};}
+\newcommand{\idoc}[1]{\tikz[baseline=-.75ex]{\pic[scale=.36]{sheet};\pic[scale=.42] at (1.0mm,-1.0mm) {seal=#1};}}
+\newcommand{\icert}[1]{\tikz[baseline=-.75ex]{\pic[scale=.36]{card=#1};\pic[scale=.38] at (1.3mm,-.85mm) {seal=#1};}}
+% Una fase, un paso y lo que pasa de una parte a otra: \hrsend[<estilo>]{<y>}{<de x>}{<a x>}{<rótulo>};
+% un record sellado, con su candado: \hrseal{<y>}{<de x>}{<a x>}{<rótulo>}
+\newcommand{\hrphase}[2]{%
+  \draw[black!40,line width=.6pt] (0,#1)--(15.95,#1);
+  \node[anchor=north west,inner xsep=0pt,inner ysep=.4pt,fill=white,font=\sffamily\scriptsize\bfseries,
+    text=figmuted] at (0,#1-.1) {#2};}
+\newcommand{\hrstep}[3]{%
+  \begin{scope}[on background layer]\draw[black!12,line width=.5pt] (0,#1)--(15.95,#1);\end{scope}
+  \node[anchor=north west,inner sep=0pt,font=\sffamily\scriptsize,text=figtext] at (0,#1-.14)
+    {\textcolor{diagramblue}{\bfseries #2}\enspace #3};}
+\newcommand{\hrsend}[5][partyaway]{%
+  \draw[#1] (#3,#2)--(#4,#2);
+  \node[tok] at ($(#3,#2)!.5!(#4,#2)+(0,.02)$) {#5};}
+\newcommand{\hrseal}[4]{%
+  \draw[partysealed] (#2,#1)--(#3,#1);
+  \node[tok] (hrs) at ($(#2,#1)!.5!(#3,#1)+(0,.02)$) {#4};
+  \pic at ([xshift=-2.2mm,yshift=.2mm]hrs.west) {padlock};}
+% Partes
+\foreach \x/\name/\sub/\tint in {\E/EXXN/fabricante/diagramochre,\P/Propietario/CIRCE: su almacén/diagramserver,
+    \S/Servidor/de autorización/diagramserver,\H/Ordenador de gestión/aplicación y colector/diagramblue,
+    \D/INFIMO-I/la unidad/diagramteal} {
+  \node[lanename=\tint] at (\x,-.98) {\name};
+  \node[lanesub] at (\x,-1.27) {\sub};}
+\pic at (\E,-.36) {factory};
+\pic at (\P,-.36) {owner};
+\pic at (\S,-.36) {server};
+\pic at (\H,-.42) {computer};
+\pic at (\D,-.36) {unit};
+\begin{scope}[on background layer]
+  \foreach \x in {\E,\P,\S,\H,\D} \draw[partylife] (\x,-1.5)--(\x,-15.42);
+\end{scope}
+% Claves y propiedad
+\hrphase{-1.55}{\figdomain{Claves y propiedad}}
+\hrstep{-1.97}{P1}{Registro}
+\node[pill=diagramserver] at (\P,-2.28) {\icert{diagramochre}\ certificado de la unidad, comprobado};
+\hrstep{-2.59}{P2}{Claves}
+\node[pill=diagramserver] at (\P,-2.9) {\ipriv{diagramserver}\,$\kp{own}$\quad roles};
+\hrstep{-3.21}{P3}{Clave pública}
+\hrsend{-3.63}{\P}{\E}{\ipub{diagramserver}\,$\Kp{own}$}
+\hrstep{-3.83}{P4}{Voucher}
+\hrsend{-4.25}{\E}{\P}{\idoc{diagramochre}\ voucher n.º~2}
+\hrstep{-4.45}{P5}{Propiedad y firmware}
+\hrsend[partysend]{-4.87}{\P}{\D}{\comando{CLAIM}, con el voucher}
+\hrsend[partysend]{-5.42}{\P}{\D}{\comando{COMMISSION}, \idoc{diagramserver}\ asignación provisional n.º~4}
+\hrseal{-5.97}{\P}{\D}{firmware de la solución}
+\node[pill=diagramteal] at (\D,-6.3) {propietario: CIRCE};
+% Servidor, ordenador de gestión y asignación
+\hrphase{-6.67}{\figdomain{Servidor, ordenador de gestión y asignación}\enspace
+  {\normalfont\sffamily\scriptsize sin la unidad}}
+\hrstep{-7.09}{P6}{Servidor}
+\node[pill=diagramserver] at (\S,-7.42) {\ipriv{diagramserver}\,$\kp{srv}$, en su TPM};
+\node[pill=diagramserver] at (\S,-7.9) {roles por defecto y usuarios};
+\hrsend{-8.51}{\S}{\P}{\ipub{diagramserver}\,$\Kp{srv}$}
+\hrstep{-8.70}{P7}{Aplicación de gestión}
+\node[pill=diagramblue] at (\H,-9.01) {\ipriv{diagramblue}\,$\kp{host}$ y $\kp{col}$, en su TPM};
+\hrstep{-9.40}{P8}{Claves de los clientes}
+\hrsend{-9.82}{\H}{\P}{\ipub{diagramblue}\,$\Kp{host}$, $\Kp{col}$}
+\hrsend{-10.22}{\H}{\S}{\ipub{diagramblue}\,$\Kp{host}$}
+\hrstep{-10.42}{P9}{Asignación}
+\hrsend{-10.84}{\P}{\H}{\idoc{diagramserver}\ asignación n.º~5; \ipub{diagramserver}\,$\Kp{own}$, $\Kp{srv}$}
+\hrstep{-11.04}{P10}{Configuración y login}
+\node[pill=diagramblue] at (\H,-11.35) {\icert{diagramochre}\ inventario: la unidad};
+\draw[https] (\S,-11.83)--(\H,-11.83);
+\node[tok] at ($(\S,-11.83)!.5!(\H,-11.83)+(0,.02)$) {login};
+% Alta y puesta en servicio
+\hrphase{-12.21}{\figdomain{Alta y puesta en servicio}}
+\hrstep{-12.63}{P11}{Inventario y alta}
+\hrsend[partysend]{-13.05}{\H}{\D}{\comando{COMMISSION}}
+\hrseal{-13.49}{\D}{\H}{alta confirmada}
+\hrstep{-13.71}{P12}{Colector}
+\hrseal{-14.13}{\D}{\H}{registro de auditoría}
+\hrstep{-14.33}{P13}{CID}
+\draw[https] (\S,-14.75)--(\H,-14.75);
+\node[tok] at ($(\S,-14.75)!.5!(\H,-14.75)+(0,.02)$) {autorizaciones};
+\hrseal{-15.20}{\H}{\D}{firmware, CID y pruebas}
+% Leyenda
+\begin{scope}[shift={(0,-15.87)}]
+  \draw[partysend] (0,0)--(.8,0); \node[legend] at (.95,0) {trama en claro};
+  \draw[partysealed] (3.0,0)--(3.8,0); \node[legend] at (3.95,0) {record sellado};
+  \draw[partyaway] (6.0,0)--(6.8,0); \node[legend] at (6.95,0) {fichero o soporte, por otra vía};
+  \draw[https] (10.95,0)--(11.75,0); \node[legend] at (11.9,0) {HTTPS};
+  \node[legend] at (0,-.45) {\ipriv{figtext}\ clave privada: no sale de donde se genera};
+  \node[legend] at (6.0,-.45) {\ipub{figtext}\ clave pública};
+  \node[legend] at (12.2,-.45) {\idoc{figtext}\,\icert{figtext}\ firmados};
+\end{scope}
+\end{tikzpicture}
+\caption[Hoja de ruta de la puesta en marcha.]{Hoja de ruta de la puesta en marcha: quién actúa en
+cada paso y qué pasa entre las partes.}
+\label{fig:hoja-ruta}
+\end{figure}

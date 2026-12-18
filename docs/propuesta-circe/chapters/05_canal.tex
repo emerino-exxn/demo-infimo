@@ -1,0 +1,305 @@
+\chapter{Canal de gestión seguro}
+\label{ch:canal}
+
+\section{Suite criptográfica}
+\label{sec:suite}
+
+El canal usa una sola suite, que nombra el \comando{HELLO}: ECDH P-256 efímero y ECDSA P-256 con
+SHA-256, en el ATECC608C, para el acuerdo de claves y las firmas; HKDF-SHA256, para la derivación
+de claves, y AES-128-GCM, para los records. El equipo no negocia: a otra suite responde \rej{SUITE}.
+
+\section{Handshake}
+\label{sec:handshake}
+
+Una sesión empieza con un handshake de tres tramas: \comando{HELLO}, su respuesta y
+\comando{CONFIRM}. Con ellas, el cliente (la aplicación de gestión o el colector) y el equipo prueban quiénes son,
+cada uno con su clave privada, y acuerdan claves de sesión que solo pueden tener las dos partes
+autenticadas. Es un Diffie-Hellman efímero autenticado con firmas, SIGMA [R4], como el de TLS~1.3.
+La figura~\ref{fig:handshake} muestra lo que hace cada parte junto a su línea de vida y, dentro
+de INFIMO, cómo se reparte el trabajo entre su firmware y su ATECC608C:
+
+\input{figures/handshake}
+
+\begin{enumerate}
+  \item \comando{HELLO}, en claro. El cliente genera un par efímero, $\ep{cli}$ y $\Ep{cli}$, y
+        envía la suite, $\Ep{cli}$ y su clave pública, $\Kp{cli}$: $\Kp{host}$ o $\Kp{col}$.
+  \item \textbf{El equipo}:
+        \begin{itemize}
+          \item su firmware comprueba, antes de usar el elemento seguro, que el SHA-256 de
+                $\Kp{cli}$ es el de la aplicación o el del colector de su asignación (si no lo es,
+                responde \rej{CLIENT});
+          \item su ATECC608C genera un par efímero, $\ep{dev}$ y $\Ep{dev}$, calcula por ECDH el
+                secreto compartido, $\secret{Z}$, y descarta $\ep{dev}$, que no sale de él;
+          \item el ATECC608C firma con $\kp{dev}$ el transcript hash, $h_T$, de las dos tramas:
+                $\sg{dev}$;
+          \item el firmware deriva de $\secret{Z}$ y $h_T$ las claves de la sesión, y borra
+                $\secret{Z}$.
+        \end{itemize}
+  \item \textbf{Respuesta}, en claro: $s$, el identificador de la sesión; $\Ep{dev}$; $\Kp{dev}$, y
+        $\sg{dev}$.
+  \item \textbf{El cliente}:
+        \begin{itemize}
+          \item comprueba que $\Kp{dev}$ es la del certificado del equipo de su inventario
+                (sección~\ref{sec:identidad}) y verifica $\sg{dev}$ con ella;
+          \item obtiene el mismo $\secret{Z}$, de $\ep{cli}$ y $\Ep{dev}$, y deriva las mismas
+                claves;
+          \item firma $h_T$ y $\sg{dev}$ con su clave privada, en el TPM de su ordenador:
+                $\sg{cli}$.
+        \end{itemize}
+  \item \comando{CONFIRM}, el primer record, ya sellado, con $\sg{cli}$. El equipo lo abre y
+        comprueba $\sg{cli}$ con la $\Kp{cli}$ del \comando{HELLO}; si no se verifica, responde
+        \rej{AUTH}, en claro, y descarta el handshake.
+  \item \rok{}, sellado: la sesión queda establecida, con \derecho{VIEW}. La de la aplicación recibe sus
+        demás derechos con su autorización (sección~\ref{sec:autorizacion}); la del colector se
+        queda con \derecho{VIEW}. Si ese cliente tenía otra sesión con el equipo, este la
+        cierra.
+\end{enumerate}
+
+La tabla~\ref{tab:garantias-handshake} recoge lo que garantiza el handshake, y por qué. La
+tabla~\ref{tab:rechazos-hello} recoge la respuesta del equipo a cada \comando{HELLO}: uno rechazado
+no deja nada pendiente en el equipo, y el de una clave ajena nunca llega al elemento seguro, ni ocupa
+un slot, ni gasta el turno de los clientes. Los valores del handshake, en el orden en que se
+calculan, están en la tabla~\ref{tab:valores-handshake}. Los labels, $\ell$, separan los usos de
+cada clave (tabla~\ref{tab:labels}).
+
+\begin{table}[htbp]
+\centering
+\caption{Lo que garantiza el handshake, y por qué.}
+\label{tab:garantias-handshake}
+\begin{tabularx}{\textwidth}{@{}L{44mm}Y@{}}
+  \toprule
+  Garantía & Por qué \\
+  \midrule
+  El equipo es el de su certificado & Solo él tiene la $\kp{dev}$ que firma $\sg{dev}$: EXXN emitió su certificado tras comprobar que la posee \\ \addlinespace[2pt]
+  El cliente es de la instalación & El equipo solo admite una clave cuyo SHA-256 fija su asignación, y solo quien tiene la clave privada correspondiente, en el TPM del ordenador de gestión, firma $\sg{cli}$ \\ \addlinespace[2pt]
+  Las claves son solo de las dos partes & Las dos firmas cubren $h_T$, que resume las claves efímeras y las identidades. Quien sustituya en la red $\Ep{cli}$ o $\Ep{dev}$ por una clave suya cambia $h_T$, y la firma del otro extremo deja de verificarse \\ \addlinespace[2pt]
+  Ninguna trama grabada sirve & $\Ep{cli}$ es nueva en cada \comando{HELLO}, y $\sg{cli}$ cubre $\sg{dev}$: no sirven ni la respuesta de otro handshake ni el \comando{CONFIRM} de otra respuesta \\ \addlinespace[2pt]
+  Las dos partes tienen las mismas claves & El equipo solo abre \comando{CONFIRM}, y el cliente el \rok{}, si el otro derivó las mismas \\ \addlinespace[2pt]
+  El secreto no viaja & Solo pasan las claves públicas efímeras, de las que no puede calcularse $\secret{Z}$ \\ \addlinespace[2pt]
+  Secreto hacia adelante (\emph{forward secrecy}) & Las claves efímeras se descartan: obtener después $\kp{dev}$ o la clave del cliente no descifra el tráfico grabado \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption[Respuestas a un \comando{HELLO}.]{Respuestas a un \comando{HELLO}, todas en claro, en el
+orden de las comprobaciones. El mensaje de log es \code{Management handshake rejected} o, para un
+fallo del elemento seguro o un handshake sustituido, \code{Management handshake failed}.}
+\label{tab:rechazos-hello}
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}YL{30mm}L{50mm}@{}}
+  \toprule
+  Caso & Respuesta & Registro, con su motivo \\
+  \midrule
+  Datos de un tamaño distinto de 129 bytes & \rej{FORMAT} & \lvl{WARNING} \code{format} \\
+  Otra suite & \rej{SUITE} & \lvl{WARNING} \code{suite} \\
+  Un equipo sin instalación, con o sin propietario & \rej{UNCOMMISSIONED} & \lvl{WARNING} \code{not_commissioned} \\
+  Estado de propiedad desconocido & \rej{INTERNAL} & \lvl{WARNING} \code{ownership_unknown} \\
+  Los mismos bytes, de la misma MAC, que un handshake pendiente: una repetición & \rok, la misma respuesta & Ninguno \\
+  Una clave que no es la de la aplicación ni la del colector, 1~s o más después de la última respondida & \rej{CLIENT} & \lvl{AUDIT} \code{client}, con la MAC de origen \\
+  Lo mismo, dentro de ese segundo & Ninguna & Contados: un \lvl{AUDIT} \code{client}, con su número, al terminar el segundo \\
+  La clave de un cliente, a menos de 1~s del último handshake & Ninguna: el cliente lo repite & Contados: un \lvl{WARNING} \code{rate}, con su número, al terminar el segundo \\
+  El elemento seguro falla en el acuerdo de claves o en la firma & \rej{INTERNAL} & \lvl{AUDIT} \code{key_agreement} o \code{signature}, con la MAC de origen \\
+  En otro caso: un handshake nuevo & \rok, con los datos de la respuesta (196 bytes) & \lvl{INFO} \code{Management handshake answered}; \lvl{AUDIT} \code{replaced} del handshake pendiente que sustituye, si lo hay \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Valores del handshake, en el orden en que se calculan.}
+\label{tab:valores-handshake}
+\begin{tabularx}{\textwidth}{@{}L{24mm}L{57mm}Y@{}}
+  \toprule
+  Valor & Cálculo & Qué es \\
+  \midrule
+  $H$ & $\mathit{suite} \cat \Ep{cli} \cat \Kp{cli}$ & Los datos del \comando{HELLO} \\ \addlinespace[2pt]
+  $A$ & $s \cat \Ep{dev} \cat \Kp{dev}$ & Los datos de la respuesta, sin su firma; $s$ está formado por los 4 primeros bytes de $\Ep{dev}$ \\ \addlinespace[2pt]
+  $h_T$ & $\mathrm{SHA256}(H \cat A)$ & El transcript hash, que firman las dos partes \\ \addlinespace[2pt]
+  $\sg{dev}$ & $\mathrm{Sign}_{\kp{dev}}\bigl(\mathrm{SHA256}(\lab{dev} \cat h_T)\bigr)$ & La firma del equipo, en su ATECC608C \\ \addlinespace[2pt]
+  $\sg{cli}$ & $\mathrm{Sign}_{\kp{cli}}\bigl(\mathrm{SHA256}(\lab{cli} \cat h_T \cat \sg{dev})\bigr)$ & La firma del cliente, en el TPM del ordenador de gestión; cubre también la del equipo \\ \addlinespace[2pt]
+  $\secret{Z}$ & $\mathrm{ECDH}(\ep{dev}, \Ep{cli})$, en el equipo\newline $\mathrm{ECDH}(\ep{cli}, \Ep{dev})$, en el cliente & El secreto compartido: la coordenada $x$ del punto que acuerdan las dos partes; nunca viaja \\ \addlinespace[2pt]
+  $\secret{k\dir{dev}}$, $\secret{k\dir{cli}}$\newline $v\dir{dev}$, $v\dir{cli}$ & $\mathrm{HKDF}(h_T, \secret{Z}, \lab{keys})$, por este orden & La clave AES-128 y el IV de 12 bytes de cada sentido: $\to$dev, del cliente al equipo, y $\to$cli, del equipo al cliente. HKDF toma $h_T$ como salt, $\secret{Z}$ como IKM y $\lab{keys}$ como info \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Records}
+\label{sec:records}
+
+Cada trama de una sesión establecida es un \emph{record}: una trama sellada
+(figura~\ref{fig:trama}) con el identificador de su sesión y su número de secuencia, $n$, de
+64~bits. Cada sentido tiene su clave, $\secret{k}$, y su IV, $v$, derivados en el handshake, y numera
+sus records desde 0 (tabla~\ref{tab:sellado}).
+
+\begin{table}[htbp]
+\centering
+\caption{Sellado de un record, con la clave, $\secret{k}$, y el IV, $v$, de su sentido.}
+\label{tab:sellado}
+\begin{tabularx}{\textwidth}{@{}L{12mm}L{58mm}Y@{}}
+  \toprule
+  Valor & Cálculo & Qué es \\
+  \midrule
+  $N$ & $v \oplus (0^{32} \cat n)$ & El nonce, distinto en cada record: el IV, con el número de secuencia en sus 64~bits finales \\ \addlinespace[2pt]
+  $a$ & $h \cat r$, en una respuesta\newline $h$, en una petición o una publicación & Los datos autenticados (AAD): la cabecera de gestión, $h$, y, en una respuesta, el número de secuencia de su petición, $r$. Solo $h$ viaja \\ \addlinespace[2pt]
+  $C \cat \tau$ & $\mathrm{AES\text{-}128\text{-}GCM}_{\secret{k}}(N, a, P)$ & El cifrado, $C$, del cuerpo en claro, $P$, y su tag, $\tau$ \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+Quien recibe un record comprueba lo siguiente, por este orden, y solo después descifra el cuerpo:
+
+\begin{enumerate}
+  \item que la sesión existe; si no, el equipo responde \rej{UNKNOWN}, en claro;
+  \item que la MAC de origen es la de la sesión;
+  \item que el número de secuencia es aceptable: en el equipo, mayor que el último que aceptó del
+        cliente; en el cliente, nuevo y dentro de una ventana de 64, porque el equipo sella sus
+        respuestas y sus publicaciones desde tareas distintas, que pueden adelantarse unas a otras;
+  \item que el tag se verifica.
+\end{enumerate}
+
+Un record que no supera las comprobaciones 2 a 4 se descarta sin respuesta, y la sesión sigue. Como
+el número de la petición entra en el AAD de su respuesta, el cliente nunca toma la respuesta a una
+petición anterior por la de la actual. Además, como cada sentido tiene su propia clave, un record no
+puede devolverse a su emisor.
+
+\section{Sesiones}
+\label{sec:sesiones}
+
+La tabla~\ref{tab:limites-sesion} recoge los límites de las sesiones de un equipo, y lo que ocurre
+al alcanzar cada uno.
+
+\begin{table}[htbp]
+\centering
+\caption{Límites de las sesiones de un equipo.}
+\label{tab:limites-sesion}
+\begin{tabularx}{\textwidth}{@{}L{50mm}Y@{}}
+  \toprule
+  Límite & Qué pasa al alcanzarlo \\
+  \midrule
+  Cuatro slots, para las sesiones establecidas y los handshakes pendientes & Un \comando{HELLO} de un cliente ocupa uno libre o, si no lo hay, el del handshake pendiente más antiguo. Cada cliente tiene una sola sesión establecida, así que siempre queda un slot: un handshake nunca desplaza a una sesión \\ \addlinespace[2pt]
+  Una sesión por cliente & Al establecerse una nueva, el equipo cierra la anterior de ese cliente \\ \addlinespace[2pt]
+  5~s para confirmar un handshake & El handshake se descarta \\ \addlinespace[2pt]
+  60~s sin peticiones & La sesión se cierra \\ \addlinespace[2pt]
+  $2^{24}$ records por sentido y clave, los 16 últimos reservados para las respuestas en curso & La telemetría y los logs se detienen antes de la reserva. Cuando un sentido la alcanza, el equipo cierra la sesión entre peticiones; el cliente, con sus propias cuentas, la cierra en el mismo punto y abre otra, con claves nuevas. Así, una clave protege como mucho $2^{24}$ records; en uso normal, la renovación nunca llega a producirse \\ \addlinespace[2pt]
+  Un handshake de los clientes por segundo & Los \comando{HELLO} de un cliente que llegan antes, salvo la repetición de uno pendiente, no reciben respuesta; las sesiones establecidas se siguen atendiendo. Cualquiera puede gastar ese turno con la clave pública de un cliente (sección~\ref{sec:alcance}) \\ \addlinespace[2pt]
+  Una respuesta \rej{CLIENT} por segundo & Los \comando{HELLO} de otras claves que llegan antes no reciben respuesta; el registro de auditoría los cuenta. Esos \comando{HELLO} no gastan el turno de los clientes \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+En el handshake, solo la aceptación del \comando{HELLO} va autenticada, por la firma del equipo.
+Después, todo va sellado salvo dos respuestas de error. Como cualquiera en la red podría falsificar
+una respuesta en claro, el cliente trata estas dos como indicios, nunca como confirmaciones:
+
+\begin{itemize}
+  \item \rej{AUTH}, a un \comando{CONFIRM} que no se verifica: el cliente solo informa del fallo si
+        ningún intento recibe una respuesta autenticada;
+  \item \rej{UNKNOWN}, a un record de una sesión que el equipo no conoce, porque se cerró, caducó o
+        es anterior a un reinicio: el cliente se limita a abrir una sesión nueva.
+\end{itemize}
+
+\section{Autorización de usuarios}
+\label{sec:autorizacion}
+
+El handshake autentica al cliente, no a la persona. Una sesión de la aplicación recién establecida solo
+tiene \derecho{VIEW}: sus demás derechos los da una autorización que el servidor de autorización
+firma para ella, con el usuario del login y los derechos de su rol, y el equipo los concede tal cual. El
+colector no tiene usuario: sus sesiones se quedan con \derecho{VIEW}
+(sección~\ref{sec:clientes}). El paso~2 de la figura~\ref{fig:handshake} muestra cómo llega una
+autorización al equipo:
+
+\begin{enumerate}
+  \item \textbf{/authorize}. La aplicación pide la autorización con el token de su login
+        (capítulo~\ref{ch:servidor}), el \comando{HELLO}, $H$, y la respuesta sin la firma del
+        equipo, $A$.
+  \item \textbf{El servidor} comprueba que la clave de $H$ es $\Kp{host}$, la del login, vuelve a
+        leer el usuario y su rol, calcula $h_T = \mathrm{SHA256}(H \cat A)$ y firma con $\kp{srv}$,
+        en su TPM, el usuario, sus derechos y $h_T$:
+        \[
+          \sg{srv} = \mathrm{Sign}_{\kp{srv}}\bigl(\mathrm{SHA256}(\lab{srv} \cat h_T \cat \mathit{formato} \cat \mathit{derechos} \cat \mathit{usuario})\bigr).
+        \]
+        La autorización lleva el formato, los derechos, el usuario (hasta 32 bytes en UTF-8) y
+        $\sg{srv}$, pero no $h_T$, que los dos extremos ya conocen.
+  \item \textbf{La aplicación} comprueba $\sg{srv}$ con $\Kp{srv}$ y envía la autorización en
+        \comando{AUTHORIZE}, sellada.
+  \item \textbf{El equipo} comprueba $\sg{srv}$ con la $\Kp{srv}$ de su asignación, sobre el $h_T$ de
+        la sesión por la que llega, y concede los derechos firmados. Registra en su auditoría el
+        usuario y los derechos, y responde como indica la tabla~\ref{tab:authorize}.
+\end{enumerate}
+
+Como cubre $h_T$, una autorización solo vale en su sesión: no sirve en otra, ni puede grabarse para
+usarla después. El equipo no conoce personas ni contraseñas, y no confía en la aplicación que le
+trae la autorización, sino en la firma del servidor. Una sesión se autoriza una sola vez: otro
+usuario u otros derechos requieren una sesión nueva.
+
+\begin{table}[htbp]
+\centering
+\caption[Respuestas a un \comando{AUTHORIZE}.]{Respuestas a un \comando{AUTHORIZE}, todas selladas,
+en el orden de las comprobaciones. Los rechazos se registran como
+\code{Management request refused}.}
+\label{tab:authorize}
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}YL{24mm}L{36mm}L{45mm}@{}}
+  \toprule
+  Autorización recibida & Respuesta & La sesión & Registro, con su motivo \\
+  \midrule
+  Cualquiera, en una sesión del colector & \rej{FORBIDDEN}, con \code{0x13} & Sin cambios: \derecho{VIEW} & \lvl{AUDIT} \code{forbidden}, \code{user=none} \\ \addlinespace[2pt]
+  Mal formada: otro tamaño u otro formato & \rej{FORMAT} & Sin cambios & \lvl{AUDIT} \code{authorization_format} \\ \addlinespace[2pt]
+  Su firma no se verifica para el $h_T$ de la sesión & \rej{AUTH} & Sin cambios: \derecho{VIEW}, si no estaba autorizada & \lvl{AUDIT} \code{authorization_signature} \\ \addlinespace[2pt]
+  Válida, la primera de la sesión & \rok, con los derechos concedidos & Autorizada, con el usuario y los derechos firmados & \lvl{AUDIT} \code{Management session authorized}, con el usuario y los derechos \\ \addlinespace[2pt]
+  Válida, con el usuario y los derechos de la primera & \rok, con esos derechos & Sin cambios: el reintento de una aplicación que perdió la respuesta & Ninguno \\ \addlinespace[2pt]
+  Válida, con otro usuario u otros derechos & \rej{CONFLICT} & Sin cambios & \lvl{AUDIT} \code{authorization_conflict} \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+Cada operación exige un derecho, o ser el colector (tabla~\ref{tab:operaciones}). Una petición
+que no cumple ese requisito recibe \rej{FORBIDDEN}, con su opcode, y queda en el registro de
+auditoría. Todos los derechos salvo \derecho{VIEW} son solo de la aplicación, que tiene una sesión a
+la vez. El equipo registra en su auditoría la aceptación de cada operación que lee el CID o modifica el equipo. Este
+reparto de derechos es el del firmware: el equipo conoce derechos, no roles, y los roles del servidor
+deciden qué derechos recibe cada usuario (sección~\ref{sec:usuarios-roles}).
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{29mm}>{\raggedright\arraybackslash}p{12.5mm}>{\raggedright\arraybackslash}p{\dimexpr\textwidth-41.5mm-4\tabcolsep\relax}@{}}
+\caption[Operaciones de gestión, por el derecho que exigen.]{Operaciones de gestión, por el derecho
+que exigen, con los nombres y bits de IEC~62351-8. La operación de propiedad, \code{0x15}, tiene
+varios comandos, cada uno con su exigencia.}\label{tab:operaciones}\\
+\toprule
+Derecho & Opcode & Operación \\
+\midrule\endfirsthead
+\caption[]{Operaciones de gestión (continuación).}\\
+\toprule
+Derecho & Opcode & Operación \\
+\midrule\endhead
+\bottomrule\endfoot
+  \multicolumn{3}{@{}l}{\footnotesize\color{figmuted}Todas las sesiones, desde su establecimiento}\\*
+  \derecho{VIEW}\enspace{\footnotesize\color{figmuted}bit 0} & \code{0x05} & Versión de firmware \\ \addlinespace[3pt]
+  \multicolumn{3}{@{}l}{\footnotesize\color{figmuted}Solo de la aplicación, cuando la autorización de su usuario los concede}\\*
+  \derecho{READ}\enspace{\footnotesize\color{figmuted}bit 1} & \code{0x11} & Registros de latencia \\ \addlinespace[3pt]
+  \derecho{REPORTING}\enspace{\footnotesize\color{figmuted}bit 3} & \code{0x02} & Telemetría, que el equipo publica cada segundo \\ \addlinespace[3pt]
+  \derecho{FILEREAD}\enspace{\footnotesize\color{figmuted}bit 4} & \code{0x07} & Lectura del CID \\ \addlinespace[3pt]
+  \derecho{FILEWRITE}\enspace{\footnotesize\color{figmuted}bit 5} & \code{0x01} & Carga del CID \\
+   & \code{0x04} & Actualización de firmware \\ \addlinespace[3pt]
+  \derecho{FILEMNGT}\enspace{\footnotesize\color{figmuted}bit 6} & \code{0x0F} & Borrado del CID, con reinicio \\ \addlinespace[3pt]
+  \derecho{CONTROL}\enspace{\footnotesize\color{figmuted}bit 7} & \code{0x03} & Autotest \\
+   & \code{0x06} & Reinicio \\
+   & \code{0x08} & Modo de prueba \\
+   & \code{0x09} & Modo aislado \\
+   & \code{0x0B} & Forzado de entradas, salidas y alarmas de supervisión \\
+   & \code{0x0C} & Test externo \\
+   & \code{0x12} & Estímulo de prueba, solo en versiones de caracterización \\ \addlinespace[3pt]
+  \derecho{CONFIG}\enspace{\footnotesize\color{figmuted}bit 8} & \code{0x0E} & Nivel de log \\
+   & \code{0x15} & Propiedad: baja \\
+   & \code{0x16} & Dirección MAC, para el siguiente arranque: con el prefijo de la dirección por defecto del firmware, y distinta de ella \\
+   & \code{0x17} & Calibración de la corriente y la tensión de alimentación, con el equipo a 125,0~V~CC \\ \addlinespace[3pt]
+  \multicolumn{3}{@{}l}{\footnotesize\color{figmuted}Solo el colector, por su clave; una sesión de la aplicación recibe \rej{FORBIDDEN} a \code{0x14}}\\*
+  Ninguno & \code{0x0D} & Mensajes de log, que publica el equipo \\
+   & \code{0x14} & Lectura del registro de auditoría \\ \addlinespace[3pt]
+  \multicolumn{3}{@{}l}{\footnotesize\color{figmuted}Sin derecho}\\*
+  Ninguno & \code{0x0A} & Descubrimiento, en claro \\
+   & \code{0x13} & Sesión (tabla~\ref{tab:comandos}); en claro, solo \comando{HELLO} \\
+   & \code{0x15} & Propiedad: consulta del estado de propiedad, en claro \\
+   & \code{0x15} & Propiedad: voucher, alta o traslado y liberación, en claro; los autoriza su firma \\
+\end{longtable}

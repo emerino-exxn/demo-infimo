@@ -1,0 +1,61 @@
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[lanename/.style={nohyphen,align=center,font=\sffamily\footnotesize\bfseries,text=#1!85!black,inner sep=0pt},
+    lanesub/.style={nohyphen,align=center,font=\sffamily\scriptsize,text=figmuted,inner sep=0pt},
+    legend/.style={partylabel,text=figtext}]
+% Partes: EXXN, propietario, aplicación de gestión e INFIMO
+\foreach \x/\name/\sub/\tint in {2.85/EXXN/fabricante/diagramochre,5.2/Propietario/CIRCE/diagramserver,
+    8.35/Aplicación de gestión/de la instalación/diagramblue,13.2/INFIMO/el equipo/diagramteal} {
+  \node[lanename=\tint] at (\x,-.98) {\name};
+  \node[lanesub] at (\x,-1.27) {\sub};}
+\pic at (2.85,-.36) {factory};
+\pic at (5.2,-.36) {owner};
+\pic at (8.35,-.42) {computer};
+\pic at (13.2,-.36) {unit};
+% En servicio en su instalación
+\partyband{-1.6}{15.98}{6}{En servicio}
+\infimomap[firmware=kept,mac=kept,cid=kept,owner=kept,sequence={2 · 5},installation=kept,ownership={dado de alta},readiness={en servicio}]{d0}{10.4}{-1.72}{5.58}{}
+% Baja: su instalación lo olvida
+\partyband{-3.95}{15.98}{7}{Baja}
+\partysealed[end]{-4.5}{8.35}{10.4}{\comando{DECOMMISSION}}
+\infimomap[firmware=kept,mac=kept,cid=kept,owner=kept,sequence={2 · 5},installation=erased,ownership={con propietario},readiness=configurado]{d1}{10.4}{-4.07}{5.58}{}
+\partystate{h1}{6.5}{-5.1}{3.7}{1}{diagramblue}{Registrado}
+\partyitem[gained]{h1}{1}{data=diagramblue}{sin instalación}
+% Liberación: su propietario renuncia a él
+\partyband{-6.3}{15.98}{7}{Liberación}
+\partystate{o2}{4.1}{-6.42}{2.2}{1}{diagramserver}{Firma}
+\partyitem[gained]{o2}{1}{doc=diagramserver}{liberación}
+\partysend[partyaway]{-6.87}{6.3}{8.35}{liberación}
+\partysend{-7.35}{8.35}{10.4}{\comando{RELEASE}}
+\infimomap[firmware=kept,mac=kept,cid=kept,owner=erased,numbers=gained,sequence={2 · 6},readiness=configurado]{d2}{10.4}{-6.42}{5.58}{}
+\partystate{h2}{6.5}{-7.6}{3.7}{1}{diagramblue}{Registrado}
+\partyitem[gained]{h2}{1}{data=diagramblue}{sin propietario}
+% Un nuevo propietario: solo con un voucher más reciente de EXXN
+\partyband{-8.75}{15.98}{4}{Nuevo\\propietario}
+\partystate{m3}{1.8}{-9.5}{2.1}{1}{diagramochre}{Voucher}
+\partyitem[gained]{m3}{1}{doc=diagramochre}{n.º\,3}
+\partysend{-9.95}{3.9}{10.4}{\comando{CLAIM}}
+\infimomap[firmware=kept,mac=kept,cid=kept,owner=gained,numbers=gained,sequence={3 · 6},ownership={con propietario},readiness=configurado]{d3}{10.4}{-8.87}{5.58}{}
+% Líneas de vida, detrás de los estados y sobre las bandas
+\begin{scope}[on background layer]
+  \foreach \x in {2.85,5.2,8.35,13.2}
+    \draw[partylife] (\x,-1.55)--(\x,-11.0);
+\end{scope}
+% Leyenda
+\begin{scope}[shift={(0,-11.4)}]
+  \fill[partygained,rounded corners=.8mm] (.1,-.16) rectangle (1.45,.16);
+  \node[legend] at (.2,0) {obtenido};
+  \fill[partyerased,rounded corners=.8mm] (1.65,-.16) rectangle (2.95,.16);
+  \node[legend] (erased) at (1.75,0) {borrado};
+  \draw[lvlERROR!80,line width=.55pt] (erased.west)--(erased.east);
+  \node[legend,opacity=.28] at (3.15,0) {ausente};
+  \draw[partysend] (4.35,0)--(5.15,0); \node[legend] at (5.25,0) {trama en claro};
+  \draw[partysealed] (7.05,0)--(7.85,0); \node[legend] at (7.95,0) {record sellado};
+  \draw[partyaway] (10.05,0)--(10.85,0); \node[legend] at (10.95,0) {por otra vía};
+\end{scope}
+\end{tikzpicture}
+\caption[Estado de cada parte en la baja, la liberación y el cambio de propietario.]{Estado de cada
+parte en la baja, la liberación y el cambio de propietario. Los números de secuencia (EXXN ·
+propietario) nunca vuelven atrás.}
+\label{fig:baja}
+\end{figure}

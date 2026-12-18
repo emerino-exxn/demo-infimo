@@ -1,0 +1,1219 @@
+% INFIMO, propuesta de ciberseguridad: documento para CIRCE, que evalúa la solución en el papel
+% del cliente. Se deriva del documento de ciberseguridad para el cliente (docs/customer/cybersecurity),
+% del Technical Reference Manual (docs/trm, capítulos 24, 25 y 27 a 33) y de las herramientas;
+% README.md explica cómo se compila.
+%
+% El preámbulo es el del Technical Reference Manual (docs/trm/infimo_firmware_trm.tex), copiado del
+% documento de ciberseguridad para el cliente: idéntico salvo el idioma, los metadatos del PDF, el
+% título de la cabecera, los datos de la edición y los textos de las figuras.
+\RequirePackage{fix-cm}
+\documentclass[11pt,a4paper]{report}
+\usepackage[spanish,es-tabla,es-noshorthands,es-nodecimaldot,es-noindentfirst,es-nosectiondot,es-noitemize]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+% Sans-serif of the figures: IBM Plex Sans Condensed, semibold for bold.
+\usepackage[condensed,semibold]{plex-sans}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{tabularx}
+% Etiqueta de un grupo de filas, en su columna (tabla del tráfico)
+\usepackage{multirow}
+% Hooks and patches for the style of every table, and room before a section that starts
+% with a long table.
+\usepackage{etoolbox}
+\usepackage{needspace}
+\usepackage{mathtools}
+\usepackage{enumitem}
+\usepackage[font=small,labelfont=bf,labelsep=period]{caption}
+% Table captions are written above the table.
+\captionsetup[table]{position=top}
+% Sans-serif math, used inside figures to match their labels.
+\usepackage{sansmath}
+% Packet and register layouts.
+\usepackage{bytefield}
+\bytefieldsetup{
+  boxformatting={\centering\sffamily\sansmath\small},
+  bitformatting={\sffamily\scriptsize}
+}
+% Code and command listings.
+\usepackage{listings}
+\usepackage{hyperref}
+% PDF bookmarks; the appendices are bookmarked next to the parts, not inside the last one.
+\usepackage{bookmark}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+% Chapter lists of the part pages.
+\usepackage{titletoc}
+\usepackage{tikz}
+% Boxes of the cryptography primer.
+\usepackage[skins]{tcolorbox}
+% Standard logic symbols for register-transfer diagrams.
+\usepackage[american]{circuitikz}
+\usepackage{xurl}
+\usepackage{microtype}
+% Floats never cross into the next section: when floats are still pending as a section
+% starts, the page ends and they are output before it. The breakpoint first lets the page
+% builder end the page where it would anyway, so that a float that the next page will take
+% does not count as pending and end that page too, after the text that moved to it.
+\usepackage[section]{placeins}
+% A patch of a package macro that no longer applies, after an update of the package, is
+% reported instead of losing its formatting in silence: the build lists package warnings.
+\newcommand{\patchfailed}[1]{\PackageWarningNoLine{trm}{The patch of \string#1 failed}}
+\pretocmd{\FloatBarrier}{\par\addpenalty{0}}{}{\patchfailed{\FloatBarrier}}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc,shapes.geometric,shapes.symbols,decorations.pathreplacing,matrix,babel}
+\geometry{left=25mm,right=25mm,top=25mm,bottom=25mm}
+\hypersetup{colorlinks=true,linkcolor=black,urlcolor=blue,citecolor=black,
+  bookmarksnumbered=true,
+  pdftitle={INFIMO: propuesta de ciberseguridad},
+  pdfauthor={EXXN Engineering, Departamento Técnico}}
+% Every page, including chapter openings, carries the running header: the chapter on
+% the left and the manual on the right. Part pages clear the chapter.
+\fancypagestyle{plain}{
+  \fancyhf{}
+  \renewcommand{\chaptermark}[1]{\markboth{\thechapter.\ ##1}{}}
+  \lhead{\small\nouppercase{\leftmark}}
+  \rhead{\small INFIMO: propuesta de ciberseguridad}
+  \cfoot{\thepage}
+}
+\pagestyle{plain}
+\setlength{\headheight}{14pt}
+% Part pages list the chapters of their part. The page break comes before \part, so that
+% the bookmark and the contents entry of the part point to its page, not the one before.
+\titleformat{\part}[display]{\centering\bfseries\markboth{}{}}{\Large Part \thepart}{12pt}{\Huge}[\partcontents]
+\preto\part{\clearpage}
+\newcommand{\partcontents}{%
+  \vspace{16mm}\normalfont\normalsize
+  \startcontents[parts]%
+  \begin{minipage}{.72\textwidth}
+    \printcontents[parts]{p}{0}[0]{}
+  \end{minipage}}
+\titlecontents{pchapter}[2.3em]{\addvspace{5pt}\contentsmargin{2.55em}}{\contentslabel{2.3em}}{}{\titlerule*[.6pc]{.}\contentspage}
+\titleformat{\chapter}[hang]{\LARGE\bfseries}{\thechapter.}{0.6em}{}
+\titlespacing*{\chapter}{0pt}{0pt}{18pt}
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection.}{0.5em}{}
+\setcounter{tocdepth}{1}
+\setlist[itemize]{leftmargin=*,itemsep=2pt,topsep=4pt}
+\setlist[enumerate]{leftmargin=*,itemsep=2pt,topsep=4pt}
+\setlength{\emergencystretch}{3em}
+\setlength{\textfloatsep}{14pt plus 2pt minus 2pt}
+\setlength{\floatsep}{12pt plus 2pt minus 2pt}
+\setlength{\intextsep}{14pt plus 2pt minus 2pt}
+% Floats may fill most of a text page, and a float page must be well filled: fewer
+% floats wait for the next section, which would output them on pages of their own.
+\renewcommand{\topfraction}{.85}
+\renewcommand{\bottomfraction}{.6}
+\renewcommand{\textfraction}{.12}
+\renewcommand{\floatpagefraction}{.75}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{5}
+% No paragraph leaves a single line at the top or at the bottom of a page.
+\widowpenalty=10000
+\clubpenalty=10000
+\makeatletter
+\setlength{\@fptop}{0pt}
+\setlength{\@fpsep}{14pt}
+\setlength{\@fpbot}{0pt plus 1fil}
+% Number boxes of the contents and the lists, wide enough for numbers such as 25.10.
+\renewcommand*\l@section{\@dottedtocline{1}{1.5em}{2.9em}}
+\renewcommand*\l@figure{\@dottedtocline{1}{1.5em}{2.9em}}
+\let\l@table\l@figure
+\makeatother
+\setcounter{LTchunksize}{200}
+% Datos de la edición: actualizar en cada entrega
+\newcommand{\docversion}{1.0}
+\newcommand{\docdate}{17 de noviembre de 2026}
+\newcommand{\hwversion}{revisión 1.2}
+% Fila del historial de revisiones: versión, fecha y descripción
+\newcommand{\revision}[3]{#1 & #2 & #3 \\}
+% Ediciones (README.md): la completa, este fichero, y la de la solución, infimo_circe_solucion.tex,
+% que define \sinprocedimiento antes de leer este fichero. La de la solución deja fuera la unidad
+% entregada, el procedimiento (capítulos 9 a 11), el comportamiento esperado (capítulo 12) y el
+% anexo; \ifprocedimiento elige el texto de cada edición donde las partes comunes difieren.
+\newif\ifprocedimiento
+\ifdefined\sinprocedimiento\procedimientofalse\else\procedimientotrue\fi
+\DeclareRobustCommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+% Y with a share of the free width; the shares of a table add up to its X columns.
+% (W, the natural letter, is a column type of the array package.)
+\newcolumntype{Z}[1]{>{\hsize=#1\hsize\raggedright\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+% Type size and row spacing of every table, set in a table float after the float resets
+% the type size.
+\newcommand{\tablestyle}{\small\renewcommand{\arraystretch}{1.15}}
+\makeatletter
+\apptocmd{\@floatboxreset}{\ifdefstring{\@captype}{table}{\tablestyle}{}}{}{\patchfailed{\@floatboxreset}}
+\makeatother
+\AtBeginEnvironment{longtable}{\tablestyle}
+% A long table starts on a new page unless its caption, its header, its foot, its first
+% row and \LTstartroom more fit on the current one. longtable makes this check before its
+% own output routine takes over, so that the break is an ordinary one: a break chosen
+% later, before the first row, would put its foot and its continuation header around
+% nothing. A section that starts with a long table asks for the room before its title,
+% with \Needspace{12\baselineskip}.
+\newlength{\LTstartroom}
+\setlength{\LTstartroom}{4\baselineskip}
+\makeatletter
+\ExplSyntaxOn
+\patchcmd \LT@start
+  { \advance \dimen@ - \pagegoal }
+  { \advance \dimen@ \LTstartroom \advance \dimen@ - \pagegoal }
+  { } { \patchfailed { \LT@start } }
+\ExplSyntaxOff
+\makeatother
+% Quantities in math italic; signals and qualifiers upright.
+% Qualifiers are written as subscripts, without visible underscores.
+\DeclareRobustCommand{\signal}[1]{\ensuremath{\mathrm{#1}}}
+\DeclareRobustCommand{\sig}[2]{\ensuremath{\mathrm{#1}_{\mathrm{#2}}}}
+\DeclareRobustCommand{\IN}[1]{\ensuremath{\mathrm{IN}_{#1}}}
+\DeclareRobustCommand{\OUT}[1]{\ensuremath{\mathrm{OUT}_{#1}}}
+\DeclareRobustCommand{\SUP}[1]{\ensuremath{\mathrm{SUP}_{\mathrm{OUT}#1}}}
+% Numbered hardware units, such as I2C controller 0: \hw{I2C}{0}.
+\DeclareRobustCommand{\hw}[2]{#1\textsubscript{#2}}
+\DeclarePairedDelimiter{\ceil}{\lceil}{\rceil}
+\numberwithin{equation}{chapter}
+% Common palette for diagrams and plots: PS blue, PL green, protection ochre.
+\definecolor{psblue}{RGB}{225,237,248}
+\definecolor{plgreen}{RGB}{228,241,229}
+\definecolor{warnorange}{RGB}{252,238,213}
+\definecolor{diagramblue}{RGB}{53,79,107}
+\definecolor{diagramteal}{RGB}{71,116,105}
+\definecolor{diagramochre}{RGB}{149,100,74}
+% Semantic colors: log levels, results and the status LED.
+\definecolor{lvlCRITICAL}{RGB}{142,24,96}
+\definecolor{lvlERROR}{RGB}{198,40,40}
+\definecolor{lvlWARNING}{RGB}{214,137,0}
+\definecolor{lvlINFO}{RGB}{25,118,210}
+\definecolor{lvlDEBUG}{RGB}{110,110,110}
+\definecolor{lvlAUDIT}{RGB}{0,121,107}
+\definecolor{resultok}{RGB}{46,140,60}
+\colorlet{resulterror}{lvlERROR}
+\colorlet{resultnone}{lvlDEBUG}
+\definecolor{ledgreen}{RGB}{46,160,67}
+\definecolor{ledblue}{RGB}{30,110,220}
+% Implementation status of a requirement that is not complete yet: a label, in the color
+% of the status, at the end of the first cell of its row.
+\colorlet{statuspartly}{lvlWARNING!75!black}
+\colorlet{statusplanned}{lvlINFO}
+\newcommand{\partlytag}{\badge{statuspartly}{Parcial}}
+\newcommand{\plannedtag}{\badge{statusplanned}{Previsto}}
+% The other statuses of a requirement of IEC 62443-4-2 (chapter ch:iec62443): covered, not
+% covered, and out of the scope of the solution.
+\colorlet{statuscovered}{resultok}
+\colorlet{statusnot}{resulterror}
+\colorlet{statusout}{black!72}
+\newcommand{\coveredtag}{\badge{statuscovered}{Cubierto}}
+\newcommand{\nottag}{\badge{statusnot}{No cubierto}}
+\newcommand{\outtag}{\badge{statusout}{Fuera de alcance}}
+% Legend of those labels, under the table that uses them.
+\newcommand{\partlynote}{\partlytag~implementado en parte; el texto indica lo pendiente.}
+\newcommand{\plannednote}{\plannedtag~aún no implementado (capítulo~\ref{ch:riesgos}).}
+% Colored label, such as a log level: \badge{<color>}{<text>}.
+\newcommand{\badge}[2]{\tikz[baseline=(b.base)]\node[fill=#1!13,text=#1!90!black,
+  rounded corners=1.6pt,inner xsep=2.2pt,inner ysep=1.1pt,
+  font=\sffamily\scriptsize\bfseries] (b) {\strut #2};}
+\newcommand{\lvl}[1]{\badge{lvl#1}{#1}}
+% Inline bar for a percentage: \usagebar{<percent>}.
+\newcommand{\usagebar}[1]{\tikz[baseline=-.6ex]{\fill[black!8] (0,-.7ex) rectangle (20mm,.7ex);
+  \fill[diagramteal!70] (0,-.7ex) rectangle (#1*.2mm,.7ex);}}
+% Colored dot, for LED colors and results: \swatch{<color>}.
+\newcommand{\swatch}[1]{\tikz[baseline=-.65ex]\fill[#1] (0,0) circle (.75ex);}
+% Drafting marks, removed before a version is released.
+\newcommand{\draftbox}[2]{\par\smallskip\noindent
+  \colorbox{warnorange}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{\small\textbf{#1.} #2}}
+  \par\smallskip}
+\newcommand{\pending}[1]{\draftbox{Pendiente}{#1}}
+\newcommand{\confirm}[1]{\draftbox{A confirmar}{#1}}
+% Diagram styles. Blocks are tinted with the color of their domain: PS blue,
+% PL teal, protection ochre and external hardware gray.
+\colorlet{figtext}{black!85}
+\colorlet{figline}{black!70}
+\colorlet{figmuted}{black!55}
+% Secondary line of a block, smaller and muted.
+\newcommand{\figsub}[1]{\\[1pt]{\footnotesize\color{figmuted}#1}}
+% Title of a container: small, spaced capitals in the color of the domain.
+\newcommand{\figdomain}[1]{\textls[60]{\MakeUppercase{#1}}}
+\tikzset{
+  >={Stealth[length=2.2mm,width=1.6mm]},
+  nohyphen/.style={execute at begin node={\hyphenpenalty=10000\relax\exhyphenpenalty=10000\relax}},
+  block/.style={nohyphen,draw=black!45,fill=white,line width=.6pt,rounded corners=2pt,
+    align=center,minimum height=11mm,text width=30mm,inner sep=1.6mm,
+    font=\sffamily\small,text=figtext},
+  ps/.style={block,draw=diagramblue!75,fill=white},
+  pl/.style={block,draw=diagramteal!75,fill=white},
+  interface/.style={block,draw=diagramblue!45,fill=white},
+  phys/.style={block},
+  protect/.style={block,draw=diagramochre!75,fill=white},
+  % States are drawn as pills; the initial state carries an entry arrow.
+  state/.style={block,rounded corners=5mm,minimum height=10mm,text width=26mm},
+  fsm/.style={state,draw=diagramteal!75,fill=white},
+  % Chevron for the steps of a sequence.
+  stage/.style={block,shape=signal,signal to=east,signal from=west,rounded corners=0pt,
+    signal pointer angle=130,text width=21mm,minimum height=12mm},
+  % Containers: domain/.style={<color>} tints the frame and the title.
+  domain/.style={draw=#1!40,line width=.6pt,rounded corners=4pt},
+  domain/.default=black,
+  domaintitle/.style={anchor=north west,inner sep=2mm,
+    font=\sffamily\scriptsize\bfseries,text=#1},
+  domaintitle/.default=black!65,
+  frame/.style={domain},
+  flow/.style={->,line width=.6pt,draw=figline},
+  bus/.style={<->,line width=.6pt,draw=figline},
+  feedback/.style={flow,dash pattern=on 3pt off 2pt},
+  note/.style={nohyphen,align=center,font=\sffamily\scriptsize,text=figmuted},
+  dot/.style={circle,fill=figline,inner sep=0pt,minimum size=3.2pt},
+  trace/.style={line width=.9pt,draw=black!80,line join=round},
+  guide/.style={draw=black!30,dash pattern=on 2pt off 2pt,line width=.4pt},
+  dimension/.style={<->,line width=.45pt,draw=figmuted,
+    >={Stealth[length=1.6mm,width=1.2mm]}},
+  phase/.style={draw=none,fill=#1!9},
+  % Connections colored by their origin, for figures that mix kinds of producers.
+  irqflow/.style={flow,draw=diagramochre!90},
+  taskflow/.style={flow,draw=diagramblue!90},
+  kernelflow/.style={flow,draw=black!45,dash pattern=on 3pt off 2pt},
+  fieldflow/.style={flow,draw=diagramteal!90},
+  regbus/.style={bus,draw=diagramblue!90},
+  protectflow/.style={flow,draw=lvlERROR!80},
+  irqwire/.style={wire,draw=diagramochre!90},
+  taskwire/.style={wire,draw=diagramblue!90},
+  kernelwire/.style={wire,draw=black!45,dash pattern=on 3pt off 2pt},
+  % Message queue: a short FIFO with its slots.
+  queue/.style={draw=diagramteal!80,fill=white,line width=.6pt,minimum width=9mm,
+    minimum height=5mm,inner sep=0pt,
+    path picture={\foreach \k in {1,2,3}
+      \draw[diagramteal!55,line width=.5pt]
+        ($(path picture bounding box.south west)!\k/4!(path picture bounding box.south east)$)
+        -- ++(0,5mm);}},
+  queuename/.style={font=\ttfamily\tiny,text=figmuted,inner sep=1.5pt},
+  % Swimlane timelines: a header and a body per execution context, steps in the
+  % lanes, and the measured intervals as bars below them.
+  lanehead/.style={draw=none,fill=#1!14},
+  lanetitle/.style={nohyphen,align=center,text width=15mm,inner sep=0pt,
+    font=\sffamily\scriptsize\bfseries,text=#1!85!black},
+  chainstep/.style={block,text width=19mm,minimum height=9.5mm,inner sep=1mm,
+    font=\sffamily\footnotesize},
+  chainflow/.style={flow,rounded corners=3pt},
+  instant/.style={circle,fill=figtext,draw=white,line width=.5pt,inner sep=0pt,
+    minimum size=4pt},
+  startline/.style={draw=diagramochre!85,line width=.7pt},
+  starttag/.style={fill=diagramochre!14,text=diagramochre!85!black,rounded corners=1.2pt,
+    inner xsep=2.5pt,inner ysep=1.5pt,font=\sffamily\scriptsize},
+  intervalbar/.style={draw=#1!65,fill=#1!16,line width=.5pt,rounded corners=1pt},
+  intervalname/.style={nohyphen,inner sep=0pt,font=\sffamily\scriptsize,text=figtext},
+  % Math in figures uses the same sans-serif family as their labels.
+  every picture/.append style={execute at begin picture={\sansmath}}
+}
+% Secure channel figures: the authorization server is gray. The values of the
+% channel are written in the color of their kind, in the text and in the figures:
+% the secret ones, which never leave their owner, stand out; the public keys and
+% the signatures, discreet, have their own.
+\colorlet{diagramserver}{black!62}
+\definecolor{secretvalue}{RGB}{150,32,86}
+\definecolor{publicvalue}{RGB}{58,70,128}
+\colorlet{signaturevalue}{diagramochre!80!black}
+\newcommand{\secret}[1]{\textcolor{secretvalue}{#1}}
+\newcommand{\public}[1]{\textcolor{publicvalue}{#1}}
+\newcommand{\signature}[1]{\textcolor{signaturevalue}{#1}}
+% Security pictograms, about 3 mm wide, drawn at the origin: a private key
+% (filled) and a public key (outlined) in the color of their owner, the padlock
+% of a sealed record, and the result of a check.
+\tikzset{
+  pics/privkey/.style={code={
+    \fill[#1] (0,0) circle (.9mm);
+    \fill[white] (0,0) circle (.34mm);
+    \draw[#1,line width=.75pt,line cap=round] (.8mm,0)--(3.1mm,0) (2.3mm,0)--(2.3mm,-.8mm)
+      (2.95mm,0)--(2.95mm,-.8mm);}},
+  pics/privkey/.default=figtext,
+  pics/pubkey/.style={code={
+    \draw[#1,line width=.65pt] (0,0) circle (.75mm);
+    \draw[#1,line width=.75pt,line cap=round] (.8mm,0)--(3.1mm,0) (2.3mm,0)--(2.3mm,-.8mm)
+      (2.95mm,0)--(2.95mm,-.8mm);}},
+  pics/pubkey/.default=figtext,
+  pics/padlock/.style={code={
+    \draw[#1,line width=.7pt] (-.62mm,.2mm)--(-.62mm,.72mm)
+      arc[start angle=180,end angle=0,radius=.62mm]--(.62mm,.2mm);
+    \fill[#1,rounded corners=.25mm] (-1.05mm,-1.05mm) rectangle (1.05mm,.32mm);}},
+  pics/padlock/.default=diagramteal,
+  pics/checkok/.style={code={
+    \fill[resultok] (0,0) circle (1.6mm);
+    \draw[white,line width=.9pt,line cap=round,line join=round]
+      (-.8mm,0)--(-.24mm,-.58mm)--(.84mm,.62mm);}},
+  pics/checkfail/.style={code={
+    \fill[lvlERROR] (0,0) circle (1.6mm);
+    \draw[white,line width=.9pt,line cap=round] (-.6mm,-.6mm)--(.6mm,.6mm) (-.6mm,.6mm)--(.6mm,-.6mm);}},
+  % Number of a step, also written in the text with \stepmark{<n>}.
+  stepnum/.style={circle,fill=#1,text=white,inner sep=0pt,minimum size=4.4mm,
+    font=\sffamily\scriptsize\bfseries},
+  stepnum/.default=diagramblue,
+}
+% Paints of the key agreement, as the security figures draw it: a common paint, the
+% secret paint of each end, their mixtures and the mixture of the three
+\definecolor{paintG}{RGB}{232,192,70}
+\definecolor{paintH}{RGB}{62,104,166}
+\definecolor{paintD}{RGB}{190,86,58}
+\definecolor{paintEH}{RGB}{104,154,92}
+\definecolor{paintED}{RGB}{220,138,64}
+\definecolor{paintZ}{RGB}{122,86,58}
+% Illustration pictograms of the security figures, drawn around the origin: a sheet, a wax
+% seal (a signature), a fingerprint (a digest), large private and public keys, the host
+% computer, an INFIMO, an authority, a pot of paint, an eye (what the network sees), a large
+% padlock, the authorization server, the manufacturer, the secure element and a card.
+\tikzset{
+  % A sheet with a folded corner and lines of text
+  pics/sheet/.style={code={
+    \draw[black!50,fill=white,line width=.6pt,line join=round]
+      (-3.4mm,4.4mm)--(1.5mm,4.4mm)--(3.4mm,2.5mm)--(3.4mm,-4.4mm)--(-3.4mm,-4.4mm)--cycle;
+    \draw[black!50,fill=black!7,line width=.5pt,line join=round] (1.5mm,4.4mm)--(1.5mm,2.5mm)--(3.4mm,2.5mm);
+    \draw[black!30,line width=.65pt,line cap=round] (-2.3mm,2.6mm)--(.4mm,2.6mm);
+    \foreach \y in {1.0,-.5,-2.0,-3.4}
+      \draw[black!30,line width=.65pt,line cap=round] (-2.3mm,\y mm)--(2.3mm,\y mm);}},
+  % A wax seal: a signature
+  pics/seal/.style={code={
+    \foreach \a in {0,30,...,330}
+      \fill[#1] (\a:2.0mm) circle (.5mm);
+    \fill[#1] (0,0) circle (2.05mm);
+    \draw[white,line width=.45pt] (0,0) circle (1.3mm);}},
+  pics/seal/.default=diagramochre,
+  % A fingerprint: the digest of a message
+  pics/fingerprint/.style={code={
+    \foreach \r in {.4,.9,1.4,1.9,2.4}
+      \draw[#1,line width=.55pt,line cap=round]
+        (-55:\r mm and 1.3*\r mm) arc[start angle=-55,end angle=235,x radius=\r mm,y radius=1.3*\r mm];}},
+  pics/fingerprint/.default=figtext,
+  % Large keys, drawn as the private and public keys of the other figures; the bow is at the origin
+  pics/bigprivkey/.style={code={
+    \fill[#1] (0,0) circle (1.55mm);
+    \fill[white] (0,0) circle (.58mm);
+    \draw[#1,line width=1.2pt,line cap=round] (1.4mm,0)--(5.3mm,0) (4.0mm,0)--(4.0mm,-1.3mm)
+      (5.1mm,0)--(5.1mm,-1.3mm);}},
+  pics/bigprivkey/.default=figtext,
+  pics/bigpubkey/.style={code={
+    \draw[#1,line width=1.05pt] (0,0) circle (1.3mm);
+    \draw[#1,line width=1.2pt,line cap=round] (1.4mm,0)--(5.3mm,0) (4.0mm,0)--(4.0mm,-1.3mm)
+      (5.1mm,0)--(5.1mm,-1.3mm);}},
+  pics/bigpubkey/.default=figtext,
+  % The host computer: a desktop computer, its screen on a stand
+  pics/computer/.style={code={
+    \draw[#1,fill=#1!10,line width=.7pt,rounded corners=.6mm] (-3.9mm,-.4mm) rectangle (3.9mm,4.2mm);
+    \fill[#1!30] (-3.1mm,.3mm) rectangle (3.1mm,3.5mm);
+    \fill[#1] (-.6mm,-.4mm) rectangle (.6mm,-1.5mm);
+    \draw[#1,fill=#1!22,line width=.7pt,rounded corners=.3mm] (-2.5mm,-2.1mm) rectangle (2.5mm,-1.5mm);}},
+  pics/computer/.default=diagramblue,
+  % An INFIMO: a panel unit with its display, LEDs and terminals
+  pics/unit/.style={code={
+    \draw[#1,fill=#1!10,line width=.7pt,rounded corners=.7mm] (-3.4mm,-3.8mm) rectangle (3.4mm,3.8mm);
+    \fill[#1!45,rounded corners=.3mm] (-2.4mm,1.0mm) rectangle (2.4mm,2.8mm);
+    \fill[ledgreen] (-1.9mm,-.7mm) circle (.45mm);
+    \fill[ledblue] (-.6mm,-.7mm) circle (.45mm);
+    \foreach \x in {-2.4,-1.2,0,1.2,2.4}
+      \fill[#1!55] (\x mm-.3mm,-3.3mm) rectangle (\x mm+.3mm,-2.3mm);}},
+  pics/unit/.default=diagramteal,
+  % An authority: an office that issues identities
+  pics/authority/.style={code={
+    \fill[#1] (-4.0mm,2.0mm)--(0,4.0mm)--(4.0mm,2.0mm)--cycle;
+    \fill[#1] (-3.8mm,1.2mm) rectangle (3.8mm,1.8mm);
+    \foreach \x in {-2.9,-1.0,1.0,2.9}
+      \fill[#1] (\x mm-.45mm,-2.2mm) rectangle (\x mm+.45mm,1.0mm);
+    \fill[#1] (-4.3mm,-3.0mm) rectangle (4.3mm,-2.4mm);}},
+  pics/authority/.default=diagramserver,
+  % A pot of paint
+  pics/pot/.style={code={
+    \draw[#1!65!black,fill=#1,line width=.55pt] (-2.3mm,1.5mm)--(-2.3mm,-2.0mm)
+      arc[start angle=180,end angle=360,x radius=2.3mm,y radius=.65mm]--(2.3mm,1.5mm);
+    \fill[#1!70!white] (0,1.5mm) ellipse (2.3mm and .65mm);
+    \draw[#1!65!black,line width=.55pt] (0,1.5mm) ellipse (2.3mm and .65mm);
+    \draw[black!45,line width=.5pt] (-2.3mm,1.5mm) .. controls (-2.1mm,3.9mm) and (2.1mm,3.9mm) .. (2.3mm,1.5mm);}},
+  % An eye: what anyone on the network sees
+  pics/eye/.style={code={
+    \draw[#1,line width=.7pt,fill=white] (-3.0mm,0) .. controls (-1.3mm,2.1mm) and (1.3mm,2.1mm) .. (3.0mm,0)
+      .. controls (1.3mm,-2.1mm) and (-1.3mm,-2.1mm) .. (-3.0mm,0) -- cycle;
+    \fill[#1] (0,0) circle (1.05mm);
+    \fill[white] (.38mm,.38mm) circle (.3mm);}},
+  pics/eye/.default=figtext,
+  % A large padlock: sealed
+  pics/biglock/.style={code={
+    \draw[#1,line width=1pt] (-1.15mm,.4mm)--(-1.15mm,1.35mm)
+      arc[start angle=180,end angle=0,radius=1.15mm]--(1.15mm,.4mm);
+    \fill[#1,rounded corners=.4mm] (-1.9mm,-1.9mm) rectangle (1.9mm,.6mm);
+    \fill[white] (0,-.45mm) circle (.38mm);}},
+  pics/biglock/.default=diagramteal,
+  % The authorization server: a rack of three units
+  pics/server/.style={code={
+    \foreach \y in {2.4,0,-2.4}{
+      \draw[#1,fill=#1!12,line width=.6pt,rounded corners=.4mm] (-3.4mm,\y mm-1.0mm) rectangle (3.4mm,\y mm+1.0mm);
+      \draw[#1!70,line width=.55pt,line cap=round] (-2.5mm,\y mm)--(.3mm,\y mm);
+      \fill[ledgreen] (2.3mm,\y mm) circle (.38mm);}}},
+  pics/server/.default=diagramserver,
+  % The manufacturer: a factory
+  pics/factory/.style={code={
+    \fill[#1] (-4.2mm,-3.0mm)--(-4.2mm,.4mm)--(-1.4mm,2.0mm)--(-1.4mm,.4mm)--(1.4mm,2.0mm)--(1.4mm,.4mm)
+      --(2.4mm,.4mm)--(2.4mm,3.8mm)--(3.6mm,3.8mm)--(3.6mm,.4mm)--(4.2mm,.4mm)--(4.2mm,-3.0mm)--cycle;
+    \foreach \x in {-3.0,-.6,1.8}
+      \fill[white] (\x mm,-2.0mm) rectangle (\x mm+1.2mm,-.8mm);}},
+  pics/factory/.default=diagramochre,
+  % The secure element: a chip
+  pics/chip/.style={code={
+    \foreach \y in {-1.95,-.65,.65,1.95}
+      \draw[#1!75!black,line width=.7pt] (-3.5mm,\y mm)--(3.5mm,\y mm);
+    \draw[#1,fill=#1!22,line width=.7pt,rounded corners=.5mm] (-2.6mm,-2.9mm) rectangle (2.6mm,2.9mm);
+    \fill[#1!75!black] (-1.6mm,1.9mm) circle (.38mm);}},
+  pics/chip/.default=diagramochre,
+  % A certificate or an authorization: a small card
+  pics/card/.style={code={
+    \draw[#1,fill=white,line width=.6pt,rounded corners=.6mm] (-4.2mm,-2.9mm) rectangle (4.2mm,2.9mm);
+    \fill[#1!15,rounded corners=.5mm] (-4.05mm,1.45mm) rectangle (4.05mm,2.75mm);
+    \draw[black!30,line width=.6pt,line cap=round] (-3.2mm,.35mm)--(1.6mm,.35mm) (-3.2mm,-1.0mm)--(.4mm,-1.0mm);}},
+  pics/card/.default=diagramblue,
+  % An attacker on the network: a masked figure
+  pics/attacker/.style={code={
+    \fill[#1] (0,1.7mm) circle (1.75mm);
+    \fill[#1] (-3.1mm,-3.8mm) .. controls (-3.1mm,-.7mm) and (-1.7mm,-.3mm) .. (0,-.3mm)
+      .. controls (1.7mm,-.3mm) and (3.1mm,-.7mm) .. (3.1mm,-3.8mm) -- cycle;
+    \fill[white,rounded corners=.25mm] (-1.45mm,1.45mm) rectangle (1.45mm,2.2mm);
+    \fill[#1] (-.65mm,1.82mm) circle (.26mm) (.65mm,1.82mm) circle (.26mm);}},
+  pics/attacker/.default=lvlERROR,
+}
+% Figures of the states of the parties of a process: a lane per party and a row per moment,
+% and in a row, the new state of each party that changes, with its items: keys, documents,
+% certificates, digests and data, gained (green) or erased (red, struck out) at that moment,
+% kept, or absent (faint). Arrows carry what passes from a party to another.
+\tikzset{
+  partystate/.style={draw=#1!70,fill=white,line width=.6pt,rounded corners=1.8mm},
+  partytitle/.style={nohyphen,anchor=north west,inner sep=0pt,font=\sffamily\scriptsize\bfseries,text=#1!85!black},
+  partylabel/.style={nohyphen,anchor=west,inner sep=0pt,font=\sffamily\scriptsize,text=figtext},
+  partygained/.style={fill=resultok!20},
+  partyerased/.style={fill=lvlERROR!10},
+  partylife/.style={draw=black!30,dash pattern=on 2pt off 2pt,line width=.5pt},
+  partysend/.style={->,line width=.7pt,draw=black!58},
+  partysealed/.style={->,line width=.9pt,draw=diagramteal},
+  partyaway/.style={->,line width=.7pt,draw=black!58,dash pattern=on 3pt off 2pt},
+  partynote/.style={nohyphen,font=\sffamily\scriptsize,text=figmuted,align=center,fill=white,inner sep=1pt},
+  partyphase/.style={anchor=north west,align=left,text width=16mm,inner sep=0pt,
+    font=\sffamily\scriptsize,text=figtext},
+  % Icons of the items, centered at the origin
+  pics/item priv/.style={code={\pic at (-1.1mm,0) {privkey=#1};}},
+  pics/item pub/.style={code={\pic at (-1.1mm,0) {pubkey=#1};}},
+  pics/item doc/.style={code={\pic[scale=.34] {sheet}; \pic[scale=.4] at (1.0mm,-1.0mm) {seal=#1};}},
+  pics/item cert/.style={code={\pic[scale=.34] {card=#1}; \pic[scale=.36] at (1.3mm,-.85mm) {seal=#1};}},
+  pics/item digest/.style={code={\pic[scale=.46] {fingerprint=#1};}},
+  pics/item data/.style={code={
+    \draw[#1,fill=#1!12,line width=.5pt,rounded corners=.3mm] (-1.05mm,-.8mm) rectangle (1.05mm,.8mm);
+    \draw[#1,line width=.4pt] (-.6mm,.25mm)--(.6mm,.25mm) (-.6mm,-.25mm)--(.3mm,-.25mm);}},
+  pics/item check/.style={code={\pic[scale=.62] {checkok};}},
+  pics/item seal/.style={code={\pic[scale=.5] {seal=#1};}},
+  pics/item number/.style={code={
+    \draw[#1,line width=.5pt,line cap=round] (-.35mm,-.9mm)--(-.1mm,.9mm) (.35mm,-.9mm)--(.6mm,.9mm)
+      (-.85mm,.32mm)--(1.0mm,.32mm) (-1.0mm,-.32mm)--(.85mm,-.32mm);}},
+  % The owner of the devices: a building with its keys
+  pics/owner/.style={code={
+    \fill[#1] (-3.9mm,.5mm)--(0,3.6mm)--(3.9mm,.5mm)--cycle;
+    \fill[#1] (-3.1mm,-3.4mm) rectangle (3.1mm,.5mm);
+    \fill[white] (-.75mm,-3.4mm) rectangle (.75mm,-.9mm);
+    \fill[white] (-2.3mm,-1.6mm) rectangle (-1.4mm,-.6mm) (1.4mm,-1.6mm) rectangle (2.3mm,-.6mm);}},
+  pics/owner/.default=diagramserver,
+}
+% \partyband{<top>}{<right>}{<tag>}{<title>}: a row under a rule from the margin to <right>, its
+% tag and its title in the margin
+\newcommand{\partyband}[4]{%
+  \begin{scope}[on background layer]
+    \draw[black!18,line width=.5pt] (0,#1)--(#2,#1);
+  \end{scope}
+  \node[stepnum,minimum size=4.6mm] at (.33,#1-.32) {#3};
+  \node[partyphase] at (.1,#1-.66) {#4};}
+% \partystate[<pitch>]{<name>}{<left>}{<top>}{<width>}{<lines>}{<color>}{<title>}: a state, with
+% room for <lines> items under its title, <pitch> apart (.34 by default, more for labels with both
+% subscripts and superscripts)
+\newcommand{\partystate}[8][.34]{%
+  \expandafter\xdef\csname partywidth@#2\endcsname{#5}%
+  \expandafter\xdef\csname partypitch@#2\endcsname{#1}%
+  \draw[partystate=#7] (#3,#4) rectangle ++(#5,{-.56-#1*#6});
+  \coordinate (#2) at (#3,#4);
+  \node[partytitle=#7] at (#3+.14,#4-.11) {#8};}
+% \partyitem[<change>]{<state>}{<line>}{<icon>=<color>}{<label>}: an item of a state, kept unless
+% <change> is gained, erased or absent
+\newcommand{\partyitem}[5][kept]{%
+  \path (#2) ++(0,{-.66-\csname partypitch@#2\endcsname*(#3-1)}) coordinate (partyat);
+  \partymark{#1}{partyat}{\csname partywidth@#2\endcsname}{#4}{#5}}
+% \partyhalf[<change>]{<state>}{<line>}{<half>}{<icon>=<color>}{<label>}: an item in the left
+% (<half> 1) or the right (2) half of a line
+\newcommand{\partyhalf}[6][kept]{%
+  \path (#2) ++({(#4-1)*\csname partywidth@#2\endcsname/2},{-.66-\csname partypitch@#2\endcsname*(#3-1)}) coordinate (partyat);
+  \partymark{#1}{partyat}{\csname partywidth@#2\endcsname/2}{#5}{#6}}
+% \partymark{<change>}{<point>}{<width>}{<icon>=<color>}{<label>}: an item at a point, the left end
+% of its line, in a line of <width>
+\newcommand{\partymark}[5]{%
+  \edef\partychange{#1}%
+  \ifdefstring{\partychange}{gained}{\fill[partygained,rounded corners=.8mm] ($(#2)+(.06,-.17)$) rectangle ($(#2)+(#3-.06,.15)$);}{}%
+  \ifdefstring{\partychange}{erased}{\fill[partyerased,rounded corners=.8mm] ($(#2)+(.06,-.17)$) rectangle ($(#2)+(#3-.06,.15)$);}{}%
+  \ifdefstring{\partychange}{absent}{\def\partyopacity{.28}}{\def\partyopacity{1}}%
+  \begin{scope}[opacity=\partyopacity]
+    \pic at ($(#2)+(.28,0)$) {item #4};
+    \node[partylabel] (partylabel) at ($(#2)+(.55,0)$) {#5};
+  \end{scope}
+  \ifdefstring{\partychange}{erased}{\draw[lvlERROR!80,line width=.55pt] (partylabel.west)--(partylabel.east);}{}}
+% \partysend[<style>]{<y>}{<from x>}{<to x>}{<label>}: what passes from a party to another, with
+% its label over the arrow; the arrow goes after the label, whose fill hides the lifelines, not the head
+\newcommand{\partysend}[5][partysend]{%
+  \node[partynote,above=.5pt] at ($(#3,#2)!.5!(#4,#2)$) {#5};
+  \draw[#1] (#3,#2)--(#4,#2);}
+% \partysealed[<where>]{<y>}{<from x>}{<to x>}{<label>}: a sealed record, with its padlock before its
+% label, over the middle of the arrow or, with <where> end, ending at its head, to the right; the
+% arrow goes after the label, as in \partysend
+\newcommand{\partysealed}[5][middle]{%
+  \ifstrequal{#1}{end}
+    {\node[partynote,anchor=south east] (partyname) at (#4-.05,#2+.03) {#5};}
+    {\node[partynote,above=.5pt] (partyname) at ($(#3,#2)!.5!(#4,#2)$) {#5};}
+  \pic at ([xshift=-2.2mm,yshift=.2mm]partyname.west) {padlock};
+  \draw[partysealed] (#3,#2)--(#4,#2);}
+% \infimomap[<items>]{<name>}{<left>}{<top>}{<width>}{<title>}: the state of an INFIMO, what its
+% flash and EEPROM and its secure element hold, each item kept, gained, erased or absent:
+% firmware (with the public keys that it compiles), cid, mac (and the calibration), chip (the
+% serial number and the device key of slot 0), owner and numbers (slot 8: the digest of the key
+% of the owner, and the last sequence numbers of the manufacturer and of the owner, given as
+% sequence), installation (slot 8: the digests of the keys of its two clients, and the key of its
+% server); and, in its title, its two
+% states, apart: ownership (no owner, owned, commissioned) and readiness (blank, programmed, in
+% service)
+\pgfkeys{/infimomap/.is family,/infimomap,
+  firmware/.store in=\infimofirmware,cid/.store in=\infimocid,mac/.store in=\infimomac,
+  chip/.store in=\infimochip,owner/.store in=\infimoowner,numbers/.store in=\infimonumbers,
+  sequence/.store in=\infimosequence,installation/.store in=\infimoinstallation,
+  ownership/.store in=\infimoownership,readiness/.store in=\infimoreadiness}
+\tikzset{infimostate/.style={anchor=north east,inner xsep=1.4pt,inner ysep=1pt,rounded corners=.8mm,
+  font=\sffamily\tiny,fill=#1!12,text=#1!85!black}}
+\newcommand{\infimomap}[6][]{%
+  \pgfkeys{/infimomap,firmware=absent,cid=absent,mac=absent,chip=kept,owner=absent,numbers=kept,
+    sequence={0 · 0},installation=absent,ownership={sin propietario},readiness=programado,#1}%
+  \pgfmathsetmacro\infimoflash{(#5-.3)*.4}%
+  \pgfmathsetmacro\infimohalf{(#5-.3)*.3}%
+  \draw[partystate=diagramteal] (#3,#4) rectangle ++(#5,-1.98);
+  \coordinate (#2) at (#3,#4);
+  \node[partytitle=diagramteal] at (#3+.14,#4-.11) {#6};
+  \node[infimostate=diagramteal] (infimoready) at (#3+#5-.1,#4-.09) {preparación: \infimoreadiness};
+  \node[infimostate=diagramserver] at ([xshift=-1mm]infimoready.north west) {propiedad: \infimoownership};
+  % Flash and EEPROM, and secure element: three lines each, of one item or two
+  \draw[draw=diagramteal!30,rounded corners=1.2mm] (#3+.1,#4-.47) rectangle ++(\infimoflash,-1.4);
+  \node[partytitle=figmuted,font=\sffamily\tiny\bfseries] at (#3+.2,#4-.55) {FLASH · EEPROM};
+  \draw[draw=diagramochre!35,rounded corners=1.2mm] (#3+.2+\infimoflash,#4-.47) rectangle (#3+#5-.1,#4-1.87);
+  \node[partytitle=figmuted,font=\sffamily\tiny\bfseries] at (#3+.3+\infimoflash,#4-.55) {ATECC608C-TFLXTLS};
+  \draw[draw=diagramochre!45,dash pattern=on 1.5pt off 1pt,line width=.4pt,rounded corners=.9mm]
+    (#3+.24+\infimoflash,#4-1.17) rectangle (#3+#5-.14,#4-1.83);
+  \coordinate (#2 slot8) at (#3+#5-.14,#4-1.5);
+  \foreach \row/\y in {1/1.0,2/1.34,3/1.68} {
+    \coordinate (infimo\row) at (#3+.1,#4-\y);
+    \coordinate (infimo\row b) at (#3+.1+\infimoflash/2,#4-\y);
+    \coordinate (infimo\row c) at (#3+.2+\infimoflash,#4-\y);
+    \coordinate (infimo\row d) at (#3+.2+\infimoflash+\infimohalf,#4-\y);}
+  \partymark{\infimofirmware}{infimo1}{\infimoflash}{data=diagramteal}{firmware}
+  \partymark{\infimofirmware}{infimo2}{\infimoflash/2}{pub=diagramochre}{\public{$K_{\mathrm{fw}}$}}
+  \partymark{\infimofirmware}{infimo2b}{\infimoflash/2}{pub=diagramochre}{\public{$K_{\mathrm{mfr}}$}}
+  \partymark{\infimomac}{infimo3}{\infimoflash/2}{data=diagramteal}{MAC}
+  \partymark{\infimocid}{infimo3b}{\infimoflash/2}{data=diagramteal}{CID}
+  \partymark{\infimochip}{infimo1c}{\infimohalf}{data=diagramochre}{NS}
+  \partymark{\infimochip}{infimo1d}{\infimohalf}{priv=diagramteal}{\secret{$k_{\mathrm{dev}}$}}
+  \partymark{\infimoowner}{infimo2c}{\infimohalf}{digest=diagramserver}{prop.}
+  \partymark{\infimonumbers}{infimo2d}{\infimohalf}{number=diagramochre}{\infimosequence}
+  \partymark{\infimoinstallation}{infimo3c}{\infimohalf}{digest=diagramblue}{clientes}
+  \partymark{\infimoinstallation}{infimo3d}{\infimohalf}{pub=diagramserver}{\public{$K_{\mathrm{srv}}$}}}
+% Frames of a process, frame by frame, as a capture shows them: the bytes of each field in a row, in
+% a monospaced font, a rule under each field in the color of its kind and its name under the rule,
+% all at the height of the baseline of the bytes. A serial number, a key, a signature, a digest or
+% random bytes show their pictogram, and a run of zeros 0…0. Every frame starts at the same place,
+% on the arrow from its sender to its receiver. The checks of a party are formulas, a line each.
+\colorlet{wop}{diagramblue!80}
+\colorlet{wdoc}{diagramochre}
+\colorlet{wdev}{diagramteal}
+\colorlet{wpub}{publicvalue}
+\colorlet{wsig}{signaturevalue}
+\colorlet{wrand}{black!40}
+\newcommand{\wfont}{\fontfamily{FiraMono-TLF}\fontsize{6.6}{7.6}\selectfont}
+\tikzset{
+  wval/.style={anchor=base west,inner sep=0pt,font=\wfont,text=figtext},
+  wlab/.style={anchor=base west,inner sep=0pt,font=\sffamily\fontsize{4.8}{5.6}\selectfont,text=#1!90!black},
+  wname/.style={anchor=base west,inner sep=0pt,font=\sffamily\scriptsize\bfseries,text=figtext},
+  wchecks/.style={anchor=north west,inner sep=0pt,font=\footnotesize\mathversion{normal},text=figtext,align=left},
+  warrow/.style={-{Stealth[length=1.9mm,width=1.4mm]},line width=.7pt,draw=black!50},
+  wnote/.style={anchor=base west,inner sep=0pt,font=\sffamily\scriptsize,text=figmuted},
+}
+\newcounter{wf}
+% Inside \wframe: \w{<kind>}{<name>}{<bytes>} a field
+\newcommand{\w}[3]{%
+  \stepcounter{wf}%
+  \node[wval] (wv\arabic{wf}) at (wx) {#3};
+  \node[wlab=#1] (wl\arabic{wf}) at ([yshift=-3.35mm]wv\arabic{wf}.base west) {#2};
+  \node[fit=(wv\arabic{wf})(wl\arabic{wf}),inner sep=0pt] (wb\arabic{wf}) {};
+  \draw[#1,line width=.9pt] ([yshift=-1.05mm]wb\arabic{wf}.west|-wv\arabic{wf}.base)--([yshift=-1.05mm]wb\arabic{wf}.east|-wv\arabic{wf}.base);
+  \coordinate (wx) at ([xshift=1.6mm]wb\arabic{wf}.east|-wv\arabic{wf}.base);}
+% What stands for bytes whose value the figure does not need: a serial number, a key, a signature,
+% a digest, random bytes, the tag of a sealed frame, zeros
+\newcommand{\wkey}{\tikz[baseline=-.7mm]\pic[scale=.8]{pubkey=publicvalue};}
+\newcommand{\wsign}{\tikz[baseline=-.75mm]\pic[scale=.55]{seal=signaturevalue};}
+\newcommand{\wserial}{\tikz[baseline=-.75mm]{\foreach \x/\w in {0/.35,.55/.18,.9/.5,1.55/.18,1.9/.35,2.45/.18,2.8/.5,3.45/.18}
+  \fill[diagramteal!85!black] (\x mm,-1.25mm) rectangle ++(\w mm,2.5mm);}}
+\newcommand{\wdigest}{\tikz[baseline=-.75mm]\pic[scale=.52]{fingerprint=diagramteal!85!black};}
+\newcommand{\wrandom}{\tikz[baseline=-.75mm]{\draw[black!55,fill=white,line width=.5pt,rounded corners=.45mm] (-1.3mm,-1.3mm) rectangle (1.3mm,1.3mm);
+  \foreach \px/\py in {-.62/.62,0/0,.62/-.62,-.62/-.62,.62/.62} \fill[black!60] (\px mm,\py mm) circle (.27mm);}}
+\newcommand{\wtag}{\tikz[baseline=-.75mm]{\draw[diagramteal,fill=diagramteal!15,line width=.5pt,line join=round]
+  (-1.4mm,-1.0mm)--(.7mm,-1.0mm)--(1.5mm,0)--(.7mm,1.0mm)--(-1.4mm,1.0mm)--cycle; \fill[white,draw=diagramteal,line width=.35pt] (.55mm,0) circle (.28mm);}}
+\newcommand{\wzero}{{\color{figmuted}0…0}}
+% \wframe{<y of the bytes>}{<x>}{<sender x>}{<receiver x>}{<name>}{<fields>}
+\newcommand{\wframe}[6]{%
+  \node[wname] (wn) at (#2,#1) {#5};
+  \coordinate (wx) at ([xshift=2.2mm]wn.base east);
+  #6
+  \draw[warrow] (#3,#1-.45)--(#4,#1-.45);
+  \fill[black!50] (#3,#1-.45) circle (.45mm);}
+% Inside \wframe: \wopen before the first field of a document, \wclose{<name>} after its last: a
+% brace over its fields, with its name
+\newcommand{\wopen}{\edef\wdocfirst{\number\numexpr\value{wf}+1\relax}}
+\newcommand{\wclose}[1]{%
+  \draw[decorate,decoration={brace,amplitude=2.6pt},draw=wdoc!75,line width=.5pt]
+    ([yshift=.8mm]wb\wdocfirst.west|-wv\wdocfirst.north)--([yshift=.8mm]wb\arabic{wf}.east|-wv\wdocfirst.north)
+    node[midway,above=3.6pt,inner sep=0pt,font=\sffamily\fontsize{5.6}{6.6}\selectfont,text=wdoc!85!black] {#1};}
+% Inside \wframe: \wseal before the first field of the body of a sealed frame, \wunseal after its
+% last: the body, which travels encrypted, starts with its padlock and ends with its tag
+\newcommand{\wseal}{%
+  \pic at ([xshift=1.0mm,yshift=.75mm]wx) {padlock};
+  \coordinate (wx) at ([xshift=3.2mm]wx);}
+\newcommand{\wunseal}{\w{wdev}{tag}{\wtag}}
+% \wdoc{<y>}{<x>}{<name>}{<fields>}: a document, as its fields, without an arrow
+\newcommand{\wdoc}[4]{%
+  \node[wname,font=\sffamily\scriptsize] (wn) at (#2,#1) {#3};
+  \coordinate (wx) at ([xshift=2.2mm]wn.base east);
+  #4}
+% \wchecks{<x>}{<y>}{<checks>}: what a party checks, a line each, \chk{<formula>}, as formulas
+% numbered in the order of the checks
+\newcounter{chkn}
+\newcommand{\wchecks}[3]{\setcounter{chkn}{0}\node[wchecks] at (#1,#2) {#3};}
+\newcommand{\chk}[1]{\stepcounter{chkn}\makebox[5.4mm][l]{\sffamily\scriptsize\bfseries\color{figmuted}\arabic{chkn}}$#1$\\[.4mm]}
+% \sgn{<formula>}: a signature that a party makes, among its checks, with the seal of the signer
+\newcommand{\sgn}[2]{\makebox[5.4mm][l]{\raisebox{.1ex}{\tikz[baseline=-.75mm]\pic[scale=.62]{seal=#1};}}$#2$\\[.4mm]}
+\newcommand{\sign}[2]{\mathrm{ECDSA\text{-}Sign}_{\secret{#1}}\bigl(#2\bigr)}
+\newcommand{\verify}[3]{\mathrm{ECDSA\text{-}Verify}_{\public{#1}}\bigl(\signature{#2},\ #3\bigr)}
+\newcommand{\sha}[1]{\mathrm{SHA\text{-}256}(#1)}
+\newcommand{\cat}{\mathbin{\|}}
+\newcommand{\of}[2]{\mathrm{#1}(\textit{#2})}
+% \wlifelines{<left x>}{<right x>}{<bottom>}: the lifelines of the two parties, from under their names
+\newcommand{\wlifelines}[3]{%
+  \begin{scope}[on background layer]
+    \foreach \wl in {#1,#2}
+      \draw[partylife] (\wl,-1.25)--(\wl,#3);
+  \end{scope}}
+% \wparty{<x>}{<pictogram>}{<color>}{<name>}: a party at the top of a figure
+\newcommand{\wparty}[4]{%
+  \pic at (#1,-.36) {#2};
+  \node[nohyphen,align=center,font=\sffamily\footnotesize\bfseries,text=#3!85!black,inner sep=0pt] at (#1,-.98) {#4};}
+% \wreadstate{<top>}{<x>}{<PC x>}{<INFIMO x>}{<challenge>}{<state>}{<owner>}{<numbers>}{<installation>}:
+% the ownership state that the PC reads, signed by the device key over a challenge: the STATUS and
+% the state. <numbers> and <installation> are fields: those of the sequence numbers, and those of
+% the keys of the installation
+\newcommand{\wreadstate}[9]{%
+  \wframe{#1-.85}{#2}{#3}{#4}{\comando{STATUS}}{%
+    \w{wop}{opcode}{15}\w{wop}{comando}{01}\w{wrand}{challenge #5}{\wrandom}}
+  \wframe{#1-1.75}{#2}{#4}{#3}{Estado}{%
+    \w{wop}{opcode}{15}\w{wop}{comando}{01}%
+    \w{wdev}{estado}{#6}\w{wdev}{NS}{\wserial}\w{wpub}{$K_{\mathrm{dev}}$}{\wkey}%
+    \w{wdev}{propietario}{#7}#8#9%
+    \w{wsig}{$\sigma_{\mathrm{dev}}$}{\wsign}}}
+% \infimocard[<items>]{<left>}{<top>}{<width>}{<title>}: what an INFIMO holds, where it holds it:
+% its firmware, with K_mfr; its EEPROM, with its MAC address and calibration, if mac is given; and
+% its secure element, with k_dev in slot 0 and in slot 8 the owner, the installation and the last
+% numbers of each signer. Each item kept, gained, erased or absent: owner,
+% installation, mfr and own (their numbers, mfrno and ownno), mac and cal (their labels, maclabel
+% and callabel)
+\pgfkeys{/infimocard/.is family,/infimocard,
+  owner/.store in=\icowner,installation/.store in=\icinstallation,mfr/.store in=\icmfr,own/.store in=\icown,
+  mfrno/.store in=\icmfrno,ownno/.store in=\icownno,ownerlabel/.store in=\icownerlabel,ownercolor/.store in=\icownercolor,
+  installationcolor/.store in=\icinstallationcolor,mac/.store in=\icmac,cal/.store in=\iccal,
+  maclabel/.store in=\icmaclabel,callabel/.store in=\iccallabel}
+\newcommand{\infimocard}[5][]{%
+  \pgfkeys{/infimocard,owner=absent,installation=absent,mfr=kept,own=kept,mfrno=0,ownno=0,ownerlabel=dueño,
+    ownercolor=diagramserver,installationcolor=diagramserver,mac=,cal=kept,maclabel=MAC,callabel=calibración,#1}%
+  \def\icx{#2}\def\icy{#3}\def\icw{#4}%
+  \ifdefempty{\icmac}{\def\icfw{1.5}}{\def\icfw{2.9}}%
+  \draw[partystate=diagramteal] (\icx,\icy) rectangle ++(\icw,-2.1);
+  \node[partytitle=diagramteal] at (\icx+.14,\icy-.11) {#5};
+  % Firmware, and EEPROM
+  \draw[draw=diagramteal!30,rounded corners=1.2mm] (\icx+.1,\icy-.45) rectangle (\icx+\icfw,\icy-2.0);
+  \ifdefempty{\icmac}{%
+    \node[partytitle=diagramteal,font=\sffamily\tiny\bfseries] at (\icx+.2,\icy-.53) {\figdomain{firmware}};
+    \coordinate (icat) at (\icx+.1,\icy-1.27);
+    \partymark{kept}{icat}{1.4}{pub=diagramochre}{\public{$K_{\mathrm{mfr}}$}}}{%
+    \node[partytitle=diagramteal,font=\sffamily\tiny\bfseries] at (\icx+.2,\icy-.53) {\figdomain{firmware · eeprom}};
+    \coordinate (icat) at (\icx+.1,\icy-1.0);
+    \partymark{kept}{icat}{2.8}{pub=diagramochre}{\public{$K_{\mathrm{mfr}}$}}
+    \coordinate (icat) at (\icx+.1,\icy-1.33);
+    \partymark{\icmac}{icat}{2.8}{data=diagramteal}{\icmaclabel}
+    \coordinate (icat) at (\icx+.1,\icy-1.66);
+    \partymark{\iccal}{icat}{2.8}{data=diagramteal}{\iccallabel}}
+  % Secure element
+  \draw[draw=diagramochre!35,rounded corners=1.2mm] (\icx+\icfw+.1,\icy-.45) rectangle (\icx+\icw-.1,\icy-2.0);
+  \node[partytitle=diagramochre,font=\sffamily\tiny\bfseries] at (\icx+\icfw+.2,\icy-.53) {\figdomain{elemento seguro}};
+  \coordinate (icat) at (\icx+\icfw+.2,\icy-1.27);
+  \partymark{kept}{icat}{1.15}{priv=diagramteal}{\secret{$k_{\mathrm{dev}}$}}
+  % The owner and the number of the manufacturer; the installation and the number of the owner
+  \ifdefempty{\icmac}{\def\ich{1.95}}{\def\ich{1.8}}%
+  \pgfmathsetmacro\icr{\icw-\icfw-1.65-\ich}%
+  \coordinate (icat) at (\icx+\icfw+1.45,\icy-1.27);
+  \partymark{\icowner}{icat}{\ich}{digest=\icownercolor}{\icownerlabel}
+  \coordinate (icat) at (\icx+\icfw+1.45+\ich,\icy-1.27);
+  \partymark{\icinstallation}{icat}{\icr}{pub=\icinstallationcolor}{instalación}
+  \coordinate (icat) at (\icx+\icfw+1.45,\icy-1.61);
+  \partymark{\icmfr}{icat}{\ich}{number=diagramochre}{fabr. \icmfrno}
+  \coordinate (icat) at (\icx+\icfw+1.45+\ich,\icy-1.61);
+  \partymark{\icown}{icat}{\icr}{number=diagramochre}{prop. \icownno}}
+\tikzset{
+  seqlife/.style={draw=figmuted,dash pattern=on 2pt off 2pt,line width=.5pt},
+  seqplain/.style={->,line width=.8pt,draw=black!58},
+  seqsealedline/.style={->,line width=1pt,draw=diagramteal},
+  seqcmd/.style={<->,line width=.8pt,draw=diagramochre!90},
+  seqwork/.style={font=\sffamily\scriptsize,minimum height=8mm,inner sep=1.4mm},
+  seqfail/.style={nohyphen,font=\sffamily\scriptsize,text=lvlERROR!85!black,align=right},
+}
+% Sequence figures of the secure channel: numbered steps under a rule, frames
+% between two lanes, and the requests of the firmware to the secure element.
+% \seqstep{<top>}{<left>}{<right>}{<number>}{<title>}: the rule goes to the background layer,
+% and the title hides the lanes drawn before it.
+\newcommand{\seqstep}[5]{%
+  \begin{scope}[on background layer]
+    \draw[black!18,line width=.5pt] (#2,#1)--(#3,#1);
+  \end{scope}
+  \node[stepnum] at ($(#2,#1)+(.32,-.3)$) {#4};
+  \node[anchor=west,fill=white,inner sep=1pt,font=\sffamily\footnotesize\bfseries,text=figtext]
+    at ($(#2,#1)+(.6,-.3)$) {#5};}
+% \seqframe[<style>]{<y>}{<from x>}{<to x>}{<name>}{<contents>}, a plain frame by default
+\newcommand{\seqframe}[6][seqplain]{%
+  \draw[#1] (#3,#2)--(#4,#2);
+  \node[above=1pt,font=\sffamily\footnotesize\bfseries,text=figtext] (seqname) at ($(#3,#2)!.5!(#4,#2)$) {#5};
+  \node[below=1pt,nohyphen,font=\sffamily\scriptsize,text=figmuted,align=center,text width=54mm]
+    at ($(#3,#2)!.5!(#4,#2)$) {#6};}
+% \seqsealed{<y>}{<from x>}{<to x>}{<name>}{<contents>}: a sealed record, with its padlock
+\newcommand{\seqsealed}[5]{%
+  \seqframe[seqsealedline]{#1}{#2}{#3}{#4}{#5}
+  \pic at ([xshift=-2.6mm,yshift=.25mm]seqname.west) {padlock};}
+% Second line of a box of a sequence figure: muted, in the size of the first one.
+\newcommand{\seqsub}[1]{\\[.5pt]{\color{figmuted}#1}}
+% \seqask[<box width>]{<y>}{<firmware x>}{<left of the secure element box>}{<request>}{<commands>}{<result>}
+\newcommand{\seqask}[7][49mm]{%
+  \node[protect,anchor=west,text width=#1,minimum height=8mm,font=\sffamily\scriptsize,inner sep=1.4mm]
+    (seqse) at (#4,#2) {#5\seqsub{#6}};
+  \draw[seqcmd] (#3,#2)--(seqse.west);
+  \node[above=1pt,font=\sffamily\scriptsize,text=figmuted] at ($(#3,#2)!.5!(seqse.west)$) {asks};
+  \node[below=1pt,font=\sffamily\scriptsize\bfseries,text=diagramochre!85!black]
+    at ($(#3,#2)!.5!(seqse.west)$) {#7};}
+\DeclareRobustCommand{\stepmark}[1]{\tikz[baseline=(s.base)]\node[stepnum,minimum size=3.7mm] (s) {#1};}
+\DeclareRobustCommand{\okmark}{\tikz[baseline=-.62ex]\pic{checkok};}
+\DeclareRobustCommand{\failmark}{\tikz[baseline=-.62ex]\pic{checkfail};}
+\DeclareRobustCommand{\sealedmark}{\tikz[baseline=-.55ex]\pic{padlock};}
+% Journeys of a device, from the factory to the end of its life: a chain of numbered stages, top
+% to bottom, one row each: the stage; who acts and what it does or sends, with a card for each
+% document; what stays and where, each item added, kept or removed, and the states before and
+% after; and the evidence to go on. A failed check leaves the chain sideways, to the rail of the
+% stops. The rows are the cells of a matrix j, and \journeychain, \journeywrites,
+% \journeystops and \journeyseparator draw on them once it is set.
+\tikzset{
+  journey/.style={every node/.append style={font=\sffamily\scriptsize,text=figtext}},
+  journeytable/.style={matrix of nodes,ampersand replacement=\&,column sep=2.5mm,row sep=2.6mm,
+    nodes={anchor=north,align=left,inner sep=1.4mm,nohyphen},
+    column 1/.style={nodes={text width=9.5mm,align=center,inner sep=.6mm}},
+    column 2/.style={nodes={text width=52mm,draw=diagramblue!55,rounded corners=1.2mm,line width=.6pt}},
+    column 3/.style={nodes={text width=43.5mm,draw=black!22,rounded corners=1.2mm,line width=.5pt}},
+    column 4/.style={nodes={text width=27.5mm,draw=resultok!45,rounded corners=1.2mm,line width=.5pt}},
+    row 1/.style={nodes={draw=none,fill=none,font=\sffamily\scriptsize\bfseries,text=figmuted,inner sep=.4mm}}},
+  journeystart/.style={draw=black!45,line width=.7pt},
+  journeygap/.style={draw=none,fill=none,minimum height=6.5mm,inner sep=0pt},
+  journeyend/.style={draw=resultok!80!black,line width=1pt,rounded corners=1.6mm,
+    text width=#1,align=center,inner sep=2mm,font=\sffamily\scriptsize,nohyphen},
+  journeyend/.default=122mm,
+  journeychain/.style={-{Stealth[length=2.2mm]},line width=1pt,draw=diagramblue!75},
+  journeywrite/.style={-{Stealth[length=1.6mm]},line width=.7pt,draw=black!55},
+  journeyread/.style={-{Stealth[length=1.6mm]},line width=.7pt,draw=black!55,dash pattern=on 1.6pt off 1.2pt},
+  journeystop/.style={-{Stealth[length=1.6mm]},line width=.8pt,draw=lvlERROR!80},
+  journeyrail/.style={line width=1.4pt,draw=lvlERROR!70,line cap=round},
+  journeysepline/.style={draw=diagramochre!70,line width=.6pt,dash pattern=on 3pt off 2pt},
+  journeyseptext/.style={fill=white,inner xsep=1.5mm,inner ysep=.6mm,text width=74mm,align=left,font=\sffamily\scriptsize\bfseries,
+    text=diagramochre!85!black},
+}
+% Contents of the cells. The stage: its identifier and the steps of a tool that run it.
+\newcommand{\jstage}[2]{{\normalsize\bfseries #1}\par{\tiny\color{figmuted}#2}}
+% Who does what: the action, then who does it.
+\newcommand{\jtitle}[1]{{\footnotesize\bfseries #1}\par\vspace{1pt}}
+\newcommand{\jwho}[1]{{\color{figmuted}#1}\par}
+% What stays: where, then each item with a word that says what happens to it, not only its color.
+\newcommand{\jwhere}[1]{{\bfseries #1}\par}
+\newcommand{\jtag}[2]{{\setlength{\fboxsep}{.7pt}\colorbox{#1!14}{\textcolor{#1!80!black}{\tiny\bfseries\strut#2}}}}
+\newcommand{\jadd}[1]{\jtag{resultok}{ADDED}~#1\par}
+\newcommand{\jkeep}[1]{\jtag{figmuted}{KEPT}~#1\par}
+\newcommand{\jdel}[1]{\jtag{lvlERROR}{REMOVED}~{\color{figmuted}#1}\par}
+\newcommand{\jram}[1]{\jtag{diagramteal}{SESSION ONLY}~#1\par}
+\newcommand{\jnone}[1]{{\color{figmuted}#1}\par}
+% A state before and after: \jstate{<before>}{<after>}
+\newcommand{\jstate}[2]{{\color{figmuted}#1}~$\rightarrow$~\textbf{#2}\par}
+% A milestone of the process, which no protocol state records
+\newcommand{\jmilestone}[1]{\vspace{1pt}\jtag{diagramochre}{MILESTONE}~\textbf{#1}\par}
+% The evidence to go on, and the check that sends to the stops
+\newcommand{\jok}[1]{\okmark~#1\par}
+\newcommand{\jfail}[1]{{\color{lvlERROR!85!black}\failmark~#1}\par}
+% A document: \jdoc{<name>}{<what it is for>}{<who signs it>}{<what it carries>}
+\newcommand{\jdoc}[4]{\par\vspace{2pt}{\setlength{\fboxsep}{1mm}\fcolorbox{diagramochre!75}{white}{%
+  \parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{\raggedright
+  {\bfseries\color{diagramochre!85!black}#1:}~#2\par\vspace{.5pt}
+  {\color{figmuted}Signed by}~#3\par{\color{figmuted}Carries}~#4}}}\par}
+% \journeychain{<row>/<next row>,...}: the arrows of the chain, between the actions
+\newcommand{\journeychain}[1]{\foreach \from/\to in {#1} \draw[journeychain] (j-\from-2.south)--(j-\to-2.north);}
+% \journeywrites{<row>/<kind>,...}: what an action does to what stays, writes or reads
+\newcommand{\journeywrites}[1]{\foreach \row/\kind in {#1}
+  \draw[journey\kind] ([yshift=-3.2mm]j-\row-2.north east)--([yshift=-3.2mm]j-\row-2.north east-|j-\row-3.west);}
+% \journeystops{<first row>}{<last row>}{<row>,...}: the rail of the stops, right of the table, with
+% its label on its outer side, and the exit of each row whose check can fail
+\newcommand{\journeystops}[3]{%
+  \coordinate (jrail) at ([xshift=3.2mm]j.east);
+  \draw[journeyrail] (jrail|-j-#1-4.north)--(jrail|-j-#2-4.south);
+  \node[rotate=90,anchor=north,inner sep=.8mm,font=\sffamily\tiny\bfseries,text=lvlERROR!85!black]
+    at ($(jrail|-j-#1-4.north)!.5!(jrail|-j-#2-4.south)+(.5mm,0)$) {STOP AND DIAGNOSE};
+  \foreach \row in {#3} \draw[journeystop] (j-\row-4.east)--(jrail|-j-\row-4.east);}
+% \journeyseparator{<row>}{<text>}: a boundary of the journey, across the table, on an empty row
+\newcommand{\journeyseparator}[2]{%
+  \draw[journeysepline] (j.west|-j-#1-1)--(j.east|-j-#1-1);
+  \node[journeyseptext] at (j-2-3.west|-j-#1-1) [anchor=west] {#2};}
+% Cryptography primer: a term where it is defined, and boxes with the use of a concept
+% in INFIMO, an idea to keep, a mistake to avoid, and a detail that a first reading can skip.
+\newcommand{\term}[1]{\textbf{\textcolor{diagramblue}{#1}}}
+\tcbset{
+  primerbox/.style 2 args={enhanced,colback=#1!6,colframe=#1!80!black,
+    boxrule=0pt,leftrule=2.4pt,sharp corners,left=3mm,right=3mm,top=1.6mm,bottom=1.6mm,
+    before skip=9pt,after skip=9pt,fontupper=\small,
+    before upper={\textbf{\textcolor{#1!85!black}{#2.}}\enspace}}
+}
+\newtcolorbox{ininfimo}{primerbox={diagramteal}{In INFIMO}}
+\newtcolorbox{keyidea}{primerbox={diagramblue}{Key idea}}
+\newtcolorbox{pitfall}{primerbox={lvlERROR}{Pitfall}}
+\colorlet{primerdetail}{black!70}
+\newtcolorbox{indetail}{primerbox={primerdetail}{In detail}}
+% Figures of the primer: labels, values and arrows of the examples, boxes of the operations,
+% and the band of the network.
+\tikzset{
+  plabel/.style={nohyphen,font=\sffamily\scriptsize,text=figtext,align=center,inner sep=1pt},
+  pnote/.style={nohyphen,font=\sffamily\scriptsize,text=figmuted,align=center,inner sep=1pt},
+  pbad/.style={pnote,text=lvlERROR!85!black},
+  pgood/.style={pnote,text=resultok!85!black},
+  psecret/.style={pnote,text=secretvalue},
+  pbytes/.style={nohyphen,font=\ttfamily\scriptsize,text=figtext,inner sep=1pt},
+  ptitle/.style={nohyphen,font=\sffamily\footnotesize\bfseries,text=figtext,inner sep=1pt},
+  pop/.style={font=\sffamily\small\bfseries,text=figmuted},
+  pmove/.style={flow,line width=.7pt},
+  pnet/.style={fill=black!5,rounded corners=2pt},
+  pbox/.style={block,text width=#1,minimum height=9mm,font=\sffamily\footnotesize,inner sep=1.2mm},
+  pbox/.default=22mm,
+  pcard/.style={draw=black!18,line width=.6pt,rounded corners=3pt},
+}
+% Basic logic elements, used in block diagrams only where they clarify the
+% behavior: standard symbols from circuitikz.
+\ctikzset{logic ports=ieee,logic ports/scale=.8,logic ports/thickness=1.2,
+  multipoles/thickness=1.2}
+\tikzset{
+  gate/.style={fill=white,color=figtext},
+  rtlmux/.style={muxdemux,muxdemux def={Lh=4,NL=2,Rh=2.4,NB=1,w=1.1},
+    fill=white,color=figtext},
+  % Operator box, such as a comparator or an IEC OR (>= 1).
+  rtlbox/.style={draw=figtext,fill=white,line width=.6pt,minimum width=8mm,
+    minimum height=7mm,align=center,font=\sffamily\scriptsize},
+  wire/.style={line width=.6pt,draw=figline},
+  pinlabel/.style={font=\sffamily\tiny,text=figmuted,inner sep=1pt},
+  % Bus width: a short slash across the bus with its width.
+  width/.pic={\draw[line width=.5pt,draw=figline] (-.09,-.14)--(.09,.14);
+    \node[pinlabel,anchor=south] at (.09,.18) {#1};},
+}
+% Output of a command, as it appears: a smaller size, so that its lines fit as the tool prints them
+\lstdefinestyle{salida}{basicstyle=\ttfamily\footnotesize}
+\lstset{
+  basicstyle=\ttfamily\small,
+  columns=fullflexible,
+  keepspaces=true,
+  breaklines=true,
+  breakatwhitespace=true,
+  frame=lines,
+  rulecolor=\color{black!35},
+  framesep=2mm,
+  xleftmargin=2mm,
+  xrightmargin=2mm,
+  commentstyle=\color{diagramteal},
+  keywordstyle=\color{diagramblue}\bfseries,
+  stringstyle=\color{diagramochre},
+  showstringspaces=false
+}
+
+% ----------------------------------------------------------------------------
+% Propio de este documento
+% ----------------------------------------------------------------------------
+\addto\captionsspanish{\renewcommand{\contentsname}{Índice}}
+% Notación de las claves, con los colores del manual técnico: secretos, claves públicas y firmas
+\newcommand{\Kp}[1]{\public{K_{\mathrm{#1}}}}
+\newcommand{\kp}[1]{\secret{k_{\mathrm{#1}}}}
+\newcommand{\Ep}[1]{\public{E_{\mathrm{#1}}}}
+\newcommand{\ep}[1]{\secret{e_{\mathrm{#1}}}}
+\newcommand{\sg}[1]{\signature{\sigma_{\mathrm{#1}}}}
+\newcommand{\lab}[1]{\ell_{\mathrm{#1}}}
+\newcommand{\dir}[1]{_{\to\mathrm{#1}}}
+\newcommand{\us}{~\textmu{}s}
+% Figuras de las sesiones, el handshake y el servidor de autorización: cada parte, con dónde guarda su
+% clave privada, y junto a su línea de vida lo que hace, una acción por línea: el verbo, en negrita y
+% en el color de la parte, y su objeto. Lo que hace el ATECC608C va en un recuadro con su nombre
+% dentro del de INFIMO, del que es parte; el rechazo de una comprobación, junto a la línea de vida, a
+% la altura de la comprobación.
+\tikzset{
+  hsname/.style={nohyphen,align=center,font=\sffamily\footnotesize\bfseries,text=#1!85!black,inner sep=0pt},
+  hskey/.style={nohyphen,align=center,font=\sffamily\scriptsize,text=figmuted,inner sep=0pt},
+  hsmsg/.style={nohyphen,align=center,font=\sffamily\scriptsize,text=figmuted,inner sep=1pt,anchor=south},
+  hslines/.style={nohyphen,align=left,font=\sffamily\scriptsize,text=figtext,inner sep=1.1mm,anchor=north west},
+  hsbox/.style={hslines,draw=#1,fill=white,line width=.6pt,rounded corners=1.2mm},
+  hsatecc/.style={hslines,inner ysep=1.5mm,draw=diagramochre!70,fill=diagramochre!8,line width=.5pt,
+    rounded corners=1mm},
+  hsfail/.style={nohyphen,font=\sffamily\scriptsize,text=figmuted,anchor=east,inner sep=0pt},
+  serverflow/.style={->,line width=.8pt,draw=diagramserver,dash pattern=on 3pt off 1.8pt},
+  srvblock/.style={block,draw=diagramserver!80},
+}
+% Las acciones de una parte, una por línea, \hsa{<verbo>}{<objeto>}, con el verbo en <color>:
+% \hsacts{<color>}{<acciones>}
+\newcommand{\hsa}[2]{\makebox[15mm][l]{\bfseries\color{\hsverbcolor}#1} & #2\\}
+\newcommand{\hsacts}[2]{{\def\hsverbcolor{#1}\renewcommand{\arraystretch}{1.15}%
+  \begin{tabular}{@{}l@{}l@{}}#2\end{tabular}}}
+% Una trama, con su nombre y su contenido sobre la flecha:
+% \hsmsg[<estilo>]{<y>}{<de x>}{<a x>}{<nombre>}{<contenido>}
+\newcommand{\hsmsg}[6][seqplain]{%
+  \draw[#1] (#3,#2)--(#4,#2);
+  \node[hsmsg] at ($(#3,#2)!.5!(#4,#2)+(0,.03)$) {{\color{figtext}\bfseries #5}\\#6};}
+% Lo que hace INFIMO desde <y>, a la derecha de su línea de vida <x>: en el ATECC608C, en su recuadro,
+% y en el firmware, debajo: \hsdev{<x>}{<y>}{<ATECC608C>}{<firmware>}
+\newcommand{\hsdev}[4]{%
+  \node[hsatecc] (hsa) at (#1+.34,#2-.2) {\hsacts{diagramochre!85!black}{#3}};
+  \node[font=\sffamily\tiny\bfseries,text=diagramochre!85!black,fill=white,inner xsep=.7mm,inner ysep=.2mm,
+    anchor=west] at ([xshift=1.6mm]hsa.north west) {ATECC608C};
+  \ifstrempty{#4}{\coordinate (hsf) at (hsa.south east);}
+    {\node[hslines,inner sep=0pt] (hsf) at ([xshift=1.1mm,yshift=-1.5mm]hsa.south west)
+      {\hsacts{diagramteal!85!black}{#4}};}
+  \begin{scope}[on background layer]
+    \node[fit=(hsa)(hsf),inner sep=1.6mm,draw=diagramteal!75,fill=white,line width=.6pt,rounded corners=1.2mm] {};
+  \end{scope}}
+% El rechazo de una comprobación, junto a la línea de vida <x>, a la altura <y>: \hsno{<x>}{<y>}{<código>}
+\newcommand{\hsno}[3]{\node[hsfail] at (#1-.15,#2) {si no\enspace\badge{lvlERROR}{#3}};}
+% Las tres partes de una sesión, con dónde guarda cada una su clave privada:
+% \hsparties{<x del servidor>}{<x del cliente>}{<x de INFIMO>}; el cliente, con su nombre y su
+% clave, \hsclientname y \hsclientkey, que una figura puede redefinir
+\newcommand{\hsclientname}{Cliente: aplicación de gestión o colector}
+\newcommand{\hsclientkey}{TPM del ordenador de gestión: $\kp{cli}$}
+\newcommand{\hsparties}[3]{%
+  \pic at (#1,-.42) {server};
+  \node[hsname=diagramserver] at (#1,-1.0) {Servidor de autorización};
+  \node[hskey] at (#1,-1.38) {TPM: $\kp{srv}$};
+  \pic at (#2,-.42) {computer};
+  \node[hsname=diagramblue] at (#2,-1.0) {\hsclientname};
+  \node[hskey] at (#2,-1.38) {\hsclientkey};
+  \pic at (#3,-.42) {unit};
+  \node[hsname=diagramteal] at (#3,-1.0) {INFIMO};
+  \node[hskey,draw=diagramochre!70,fill=diagramochre!8,rounded corners=1mm,inner xsep=1.2mm,inner ysep=.9mm,
+    text=figtext] (hsatecc) at (#3,-1.42) {\hspace{3.6mm}ATECC608C: $\kp{dev}$};
+  \pic[scale=.5] at ([xshift=2.6mm]hsatecc.west) {chip};}
+% La leyenda de las figuras de sesión, desde (0,<y>): \hslegend{<y>}
+\newcommand{\hslegend}[1]{%
+  \begin{scope}[shift={(0,#1)},font=\sffamily\scriptsize]
+    \draw[seqplain] (0,0)--(.8,0) node[right,text=figtext] {trama en claro};
+    \draw[seqsealedline] (3.1,0)--(3.9,0) node[right,text=figtext] {record sellado};
+    \pic at (3.25,.22) {padlock};
+    \draw[serverflow] (6.2,0)--(7.0,0) node[right,text=figtext] {HTTPS, con el servidor};
+  \end{scope}}
+% Decisión de diseño en una tabla: \decision{<decisión>}{<motivo>}
+\newcommand{\decision}[2]{#1 & #2 \\}
+% Paso de un procedimiento: \paso{<identificador>}{<quién>}{<título>}; el párrafo que lo sigue
+% no lleva sangría, como tras un título
+\makeatletter
+\newcommand{\paso}[3]{\par\Needspace{6\baselineskip}\medskip\noindent
+  {\normalsize\bfseries\textcolor{diagramblue}{\sffamily #1}\enspace #3}\par\nopagebreak\noindent
+  {\small\color{figmuted}#2}\par\nopagebreak\smallskip\@afterindentfalse\@afterheading}
+\makeatother
+% Comprobación de un paso y nota, en el estilo de los recuadros del manual técnico
+\newtcolorbox{comprobacion}{primerbox={resultok}{Comprobación}}
+\newtcolorbox{nota}{primerbox={diagramblue}{Nota}}
+% Dato que EXXN completa antes de la entrega
+\newcommand{\porcompletar}[1]{{\setlength{\fboxsep}{1pt}\colorbox{warnorange}{\small #1}}}
+% Protección de un tráfico, en los colores de las figuras: en claro, firmado, sellado en una
+% sesión o por TLS
+\colorlet{protclear}{black!60}
+\newcommand{\protclear}{\badge{protclear}{en claro}}
+\newcommand{\protsigned}{\badge{signaturevalue}{firmado}}
+\newcommand{\protsealed}{\badge{diagramteal}{sellado}}
+\newcommand{\prottls}{\badge{diagramblue}{TLS~1.3}}
+% Celda con un pictograma a la izquierda de su texto, que se alinea junto a él:
+% \conicono[<escala>]{<pictograma>}{<texto>}
+\newcommand{\conicono}[3][.55]{\makebox[6.5mm][l]{\tikz[baseline={([yshift=-.6ex]current bounding box.center)}]\pic[scale=#1]{#2};}%
+  \parbox[t]{\dimexpr\linewidth-6.5mm\relax}{\raggedright #3}}
+% Los dos extremos de un tráfico, con sus pictogramas y sus nombres:
+% \extremos{<pictograma>}{<nombre>}{<pictograma>}{<nombre>}
+\colorlet{iedgray}{black!45}
+\newcommand{\extremos}[4]{\tikz[baseline={([yshift=-.6ex]current bounding box.center)}]{
+  \path[use as bounding box] (-.8,-.6) rectangle (2.05,.32);
+  \pic[scale=.72] at (0,0) {#1};
+  \node[font=\sffamily\tiny,text=figmuted,inner sep=0pt,anchor=north] at (0,-.37) {#2};
+  \draw[<->,line width=.6pt,draw=figline,>={Stealth[length=1.4mm,width=1.2mm]}] (.42,0)--(1.18,0);
+  \pic[scale=.72] at (1.6,0) {#3};
+  \node[font=\sffamily\tiny,text=figmuted,inner sep=0pt,anchor=north] at (1.6,-.37) {#4};}}
+% Las palabras del protocolo, con un mismo criterio en el texto, las tablas y las figuras:
+%   un comando, como HELLO: una etiqueta con borde y sin fondo, \comando{<comando>};
+%   un resultado: una etiqueta de color, verde la de OK, \rok, y rojas las de los rechazos, \rej{<código>};
+%   un derecho de IEC 62351-8: una etiqueta azul, \derecho{<derecho>};
+%   un nivel de log: una etiqueta del color del nivel, \lvl{<nivel>};
+%   un requisito de IEC 62443-4-2: una etiqueta gris, \req{<requisito>};
+%   un paso del procedimiento: su identificador en azul, como en la hoja de ruta, \pasoref{<paso>}.
+% Son robustas, para que valgan también en los pies de figura.
+\DeclareRobustCommand{\comando}[1]{\tikz[baseline=(b.base)]\node[draw=black!40,line width=.45pt,
+  rounded corners=1.6pt,inner xsep=1.9pt,inner ysep=.85pt,font=\sffamily\scriptsize\bfseries,text=black!78]
+  (b) {\strut #1};}
+\DeclareRobustCommand{\rok}{\badge{resultok}{OK}}
+\DeclareRobustCommand{\rej}[1]{\badge{lvlERROR}{#1}}
+\DeclareRobustCommand{\derecho}[1]{\badge{diagramblue}{#1}}
+\colorlet{reqgray}{black!55}
+\DeclareRobustCommand{\req}[1]{\badge{reqgray}{#1}}
+\DeclareRobustCommand{\pasoref}[1]{{\sffamily\bfseries\color{diagramblue}#1}}
+% Tabla de comandos del protocolo: el opcode de una operación de varios comandos, solo en su primera
+% fila y con su nombre debajo, \opcodegrupo{<opcode>}{<operación>}, y cada comando con su código
+% delante, \cmdcod{<código>}{<nombre>}. La respuesta va en líneas, una por resultado o grupo de datos,
+% con su etiqueta en una columna a la izquierda y su texto a la derecha, que sigue bajo él si no cabe:
+% \rlinea{<etiqueta>}{<texto>}, con la etiqueta \rlab{<texto>}. \rokno{<datos>}{<rechazos>} da OK con
+% sus datos y, debajo, «si no» y los rechazos, \rerr{<código>,<código>,...}, o los dos en una línea si OK
+% no lleva datos. Los elementos de una lista se separan con \lsep, que desaparece donde se corta la línea.
+\newcommand{\opcodegrupo}[2]{\code{#1}\newline{\sffamily\scriptsize\color{figmuted}#2}}
+\newcommand{\cmdcod}[2]{\makebox[8.5mm][l]{\code{#1}}#2}
+\newcommand{\rerritem}[1]{\badge{lvlERROR}{#1}\hspace{.3em}\allowbreak}
+\newcommand{\rerr}[1]{\forcsvlist{\rerritem}{#1}}
+\newcommand{\lsep}{\unskip\discretionary{}{}{\hbox{\hspace{.32em}\textcolor{figmuted}{·}\hspace{.32em}}}\ignorespaces}
+\newlength{\rlabelwidth}
+\setlength{\rlabelwidth}{14.5mm}
+\newcommand{\rlinea}[2]{\par\noindent\hangindent=\rlabelwidth\hangafter=1
+  \makebox[\rlabelwidth][l]{#1}\ignorespaces#2\par}
+\newcommand{\rlab}[1]{{\sffamily\scriptsize\color{figmuted}#1}}
+\newcommand{\rsino}{\rlab{si no}\hspace{1.6mm}}
+\newcommand{\rokno}[2]{%
+  \ifblank{#1}
+    {\ifblank{#2}{\rlinea{\rok}{}}{\rlinea{\makebox[\rlabelwidth][s]{\rok\hfill\rsino}}{#2}}}
+    {\rlinea{\rok}{#1}\ifblank{#2}{}{\rlinea{\makebox[\rlabelwidth][r]{\rsino}}{#2}}}}
+% Columna de las respuestas: sus líneas, algo separadas
+\newcolumntype{R}{>{\setlength{\parskip}{1.2pt}}Y}
+% Constancia de un comportamiento, en una línea con su etiqueta a la izquierda: \constancia{<etiqueta>}{<texto>};
+% \auditoria, \diagnostico y \enservidor, la del registro de auditoría de la unidad, la de sus
+% diagnósticos y la del registro de auditoría del servidor; \enwireshark, la de una captura, y
+% \sinconstancia, cómo se comprueba un comportamiento que no deja constancia
+\newlength{\constwidth}
+\setlength{\constwidth}{17.5mm}
+\newcommand{\constancia}[2]{\par\noindent\hangindent=\constwidth\hangafter=1
+  \makebox[\constwidth][l]{#1}\ignorespaces#2\par}
+\newcommand{\auditoria}[1]{\constancia{\badge{lvlAUDIT}{auditoría}}{#1}}
+\newcommand{\diagnostico}[1]{\constancia{\badge{lvlWARNING}{diagnóstico}}{#1}}
+\newcommand{\enservidor}[1]{\constancia{\badge{diagramserver}{servidor}}{#1}}
+\newcommand{\enwireshark}[1]{\constancia{\badge{diagramblue}{Wireshark}}{#1}}
+\newcommand{\sinconstancia}[1]{\constancia{\badge{reqgray}{prueba}}{sin constancia: se comprueba #1}}
+% Una línea de una lista en una celda, con su etiqueta en una columna de <ancho> a la izquierda:
+% \campo[<ancho>]{<etiqueta>}{<texto>}; una condición, con su viñeta, \cond{<texto>}; una fase,
+% con su número, \fase{<número>}{<nombre>}
+\newcommand{\campo}[3][16mm]{\par\noindent\hangindent=#1\hangafter=1
+  \makebox[#1][l]{\rlab{#2}}\ignorespaces#3\par}
+\newcommand{\cond}[1]{\par\noindent\hangindent=2.8mm\hangafter=1
+  \makebox[2.8mm][l]{\textcolor{figmuted}{\textbullet}}\ignorespaces#1\par}
+\newcommand{\numcond}[2]{\par\noindent\hangindent=4mm\hangafter=1
+  \makebox[4mm][l]{\textcolor{figmuted}{\sffamily\bfseries #1}}\ignorespaces#2\par}
+\newcommand{\fase}[2]{\makebox[6.5mm][l]{\stepmark{#1}}%
+  \parbox[t]{\dimexpr\linewidth-6.5mm\relax}{\raggedright #2}}
+% Una carpeta, el almacén: ficheros en el disco
+\tikzset{
+  pics/folder/.style={code={
+    \draw[#1,fill=#1!12,line width=.6pt,line join=round] (-2.3mm,-1.6mm) rectangle (2.3mm,1.1mm);
+    \draw[#1,fill=#1!30,line width=.6pt,line join=round]
+      (-2.3mm,1.1mm)--(-2.3mm,1.8mm)--(-.5mm,1.8mm)--(.1mm,1.1mm)--cycle;}},
+  pics/folder/.default=figtext,
+}
+% Contenido de un almacén, como un árbol: una carpeta, con su pictograma, \carpeta[<nivel>]{<ruta>}, y un
+% fichero, \enarbol{<nivel>}{<nombre>}, sangrados por su nivel; una clave privada, \clavesecreta
+\newcommand{\carpeta}[2][0]{\hspace*{#1\dimexpr5.4mm\relax}\makebox[5.4mm][l]{\tikz[baseline=-.55ex]\pic{folder=diagramserver};}\code{#2}}
+\newcommand{\enarbol}[2]{\hspace*{\numexpr#1+1\relax\dimexpr5.4mm\relax}\code{#2}}
+\newcommand{\clavesecreta}{\tikz[baseline=-.6ex]\pic{privkey=secretvalue};}
+% Las órdenes se copian tal cual: comillas rectas en los listados
+\lstset{upquote=true}
+
+\begin{document}
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+  \centering
+  \vspace*{10mm}
+  \includegraphics[width=0.58\textwidth]{../../trm/assets/logo_exxn.pdf}\par
+  \vspace{30mm}
+  {\Huge\bfseries INFIMO\par}
+  \vspace{6mm}
+  {\Large Propuesta de ciberseguridad\par}
+  \ifprocedimiento\else
+    \vspace{4mm}
+    {\large Descripción de la solución\par}
+  \fi
+  \vfill
+  \begin{tabular}{>{\bfseries}p{35mm}p{95mm}}
+    Autor: & Departamento Técnico \\
+    Destinatario: & CIRCE \\
+    Versión: & \docversion \\
+    Fecha: & \docdate \\
+    Aprobado por: & Dirección General \\
+  \end{tabular}
+  \vfill
+  {\small
+  \copyright 2026 EXXN Engineering, AI And Telecom SL. Todos los derechos reservados.
+  \vspace{3mm}
+
+  Toda la información contenida en este documento o revelada por él es confidencial y
+  propiedad de EXXN Engineering. Al aceptar este material, el destinatario se compromete a
+  mantener bajo confidencialidad este material y la información que contiene, y a no
+  copiarlo ni revelarlo, total o parcialmente, a terceros.
+  \par}
+\end{titlepage}
+\hypersetup{pageanchor=true}
+\chapter*{Historial de revisiones}
+\noindent
+\begin{tabularx}{\textwidth}{@{}llY@{}}
+  \toprule
+  Versión & Fecha & Descripción \\
+  \midrule
+  \ifprocedimiento
+    \revision{1.0}{17 de noviembre de 2026}{Primera edición.}
+  \else
+    \revision{1.0}{17 de noviembre de 2026}{Primera edición: la descripción de la solución. El
+      procedimiento de puesta en marcha y el comportamiento esperado se entregarán cuando se
+      consensúe la arquitectura.}
+  \fi
+  \bottomrule
+\end{tabularx}
+\begingroup\small
+\tableofcontents
+\endgroup
+
+\input{chapters/00_resumen}
+\input{chapters/01_introduccion}
+\input{chapters/02_arquitectura}
+\input{chapters/03_confianza}
+\input{chapters/04_propiedad}
+\input{chapters/05_canal}
+\input{chapters/06_servidor}
+\input{chapters/07_auditoria_firmware}
+\input{chapters/07b_iec62443}
+% El procedimiento, el comportamiento esperado y el anexo, solo en la edición completa
+\ifprocedimiento
+\input{chapters/08_preparacion}
+\input{chapters/09_puesta_en_marcha}
+\input{chapters/10_operacion}
+\input{chapters/11_comportamiento}
+\appendix
+\input{chapters/a_problemas}
+\fi
+
+\end{document}

@@ -1,0 +1,86 @@
+\begin{figure}[tbp]
+\centering
+% Los tres estados de propiedad, cada uno en una tarjeta: su código en STATUS, lo que guarda su
+% ATECC608C, atenuado lo que aún no guarda, y cómo responde a un HELLO. Entre ellos, lo que los cambia:
+% los documentos firmados, con el sello del color de quien los firma, y la baja, en una sesión.
+\begin{tikzpicture}[
+    stcard/.style={draw=diagramteal!70,fill=white,line width=.7pt,rounded corners=2mm},
+    stname/.style={nohyphen,anchor=north west,inner sep=0pt,font=\sffamily\footnotesize\bfseries,
+      text=diagramteal!85!black},
+    stcode/.style={anchor=north east,inner xsep=1.3mm,inner ysep=.7mm,rounded corners=1.2pt,
+      fill=diagramteal!12,font=\sffamily\scriptsize\bfseries,text=diagramteal!85!black},
+    sebox/.style={draw=diagramochre!70,fill=diagramochre!6,line width=.5pt,rounded corners=1mm},
+    setab/.style={anchor=west,fill=white,inner xsep=.7mm,inner ysep=.2mm,font=\sffamily\tiny\bfseries,
+      text=diagramochre!85!black},
+    item/.style={nohyphen,anchor=west,inner sep=0pt,font=\sffamily\scriptsize,text=figtext},
+    hello/.style={nohyphen,anchor=west,inner sep=0pt,font=\sffamily\scriptsize,text=figmuted},
+    origin/.style={->,line width=.7pt,draw=black!45},
+    docflow/.style={->,line width=.9pt,draw=black!58},
+    sealflow/.style={->,line width=1.1pt,draw=diagramteal},
+    lbl/.style={nohyphen,align=center,font=\sffamily\scriptsize\bfseries,text=figtext,inner sep=1pt},
+    sub/.style={nohyphen,align=center,font=\sffamily\scriptsize,text=figmuted,inner sep=1pt},
+    legendtext/.style={nohyphen,anchor=west,font=\sffamily\scriptsize,text=figtext,inner sep=0pt}]
+% Un documento firmado, con el sello del color de quien lo firma
+\newcommand{\stdoc}[1]{\tikz[baseline=-.75ex]{\pic[scale=.42]{sheet};\pic[scale=.48] at (1.15mm,-1.15mm) {seal=#1};}}
+% \stcard{<x>}{<código>}{<estado>}{<propietario>}{<instalación>}{<HELLO>}: un estado; <propietario> e
+% <instalación>, 1 si el ATECC608C los guarda y .22 si aún no
+\newcommand{\stcard}[6]{%
+  \draw[stcard] (#1,0) rectangle ++(3.7,-3.0);
+  \node[stname] at (#1+.2,-.22) {#3};
+  \node[stcode] at (#1+3.55,-.15) {#2};
+  \draw[sebox] (#1+.15,-.8) rectangle (#1+3.55,-2.25);
+  \node[setab] at (#1+.32,-.8) {ATECC608C};
+  \begin{scope}[opacity=#4]
+    \pic[scale=.6] at (#1+.47,-1.15) {fingerprint=diagramserver};
+    \node[item] at (#1+.8,-1.15) {hash de $\Kp{own}$};
+  \end{scope}
+  \begin{scope}[opacity=#5]
+    \pic[scale=.6] at (#1+.47,-1.53) {fingerprint=diagramblue};
+    \node[item] at (#1+.8,-1.53) {hash de $\Kp{host}$ y de $\Kp{col}$};
+    \pic at (#1+.34,-1.91) {pubkey=diagramserver};
+    \node[item] at (#1+.8,-1.91) {$\Kp{srv}$};
+  \end{scope}
+  \node[hello] at (#1+.2,-2.62) {\comando{HELLO}\enspace #6};}
+% Estados
+\stcard{0}{00}{Sin propietario}{.22}{.22}{\rej{UNCOMMISSIONED}}
+\stcard{6.125}{01}{Con propietario}{1}{.22}{\rej{UNCOMMISSIONED}}
+\stcard{12.25}{02}{Dado de alta}{1}{1}{\rok\enspace de sus clientes}
+% De fábrica
+\pic at (1.85,1.0) {factory};
+\node[sub,anchor=west] at (2.4,1.0) {de fábrica};
+\draw[origin] (1.85,.56)--(1.85,.03);
+% Voucher y asignación; la baja, en una sesión
+\draw[docflow] (3.7,-.9)--(6.125,-.9);
+\node[lbl,anchor=south] at (4.91,-.84) {\stdoc{diagramochre}\ voucher};
+\node[sub,anchor=north] at (4.91,-.98) {con $\kp{mfr}$};
+\draw[docflow] (9.825,-.9)--(12.25,-.9);
+\node[lbl,anchor=south] at (11.04,-.84) {\stdoc{diagramserver}\ asignación};
+\node[sub,anchor=north] at (11.04,-.98) {con $\kp{own}$};
+\draw[sealflow] (12.25,-1.95)--(9.825,-1.95);
+\node[lbl,anchor=south] (baja) at (11.04,-1.89) {baja};
+\pic at ([xshift=-2.4mm,yshift=.25mm]baja.west) {padlock};
+\node[sub,anchor=north] at (11.04,-2.03) {\derecho{CONFIG},\\de la aplicación};
+% Otra asignación: traslado o clientes nuevos
+\draw[docflow] (13.45,.03) .. controls (13.45,.95) and (14.85,.95) .. (14.85,.03);
+\node[lbl,anchor=south east] at (13.3,.5) {\stdoc{diagramserver}\ otra asignación};
+\node[sub,anchor=north east] at (13.3,.48) {traslado o clientes nuevos};
+% Liberación, desde los dos estados con propietario
+\draw[line width=.9pt,draw=black!58] (7.975,-3.0)--(7.975,-3.58) (14.1,-3.0)--(14.1,-3.58)--(7.975,-3.58);
+\draw[docflow] (7.975,-3.58)--(1.85,-3.58)--(1.85,-3.03);
+\fill[black!58] (7.975,-3.58) circle (.5mm);
+\node[lbl,anchor=south] at (4.91,-3.52) {\stdoc{diagramserver}\ liberación};
+\node[sub,anchor=north] at (4.91,-3.64) {con $\kp{own}$};
+% Leyenda
+\begin{scope}[shift={(0,-4.53)}]
+  \draw[docflow] (0,0)--(.8,0); \node[legendtext] at (.95,0) {documento firmado, en claro: lo autoriza su firma};
+  \draw[sealflow] (7.7,0)--(8.5,0); \pic at (7.95,.2) {padlock};
+  \node[legendtext] at (8.65,0) {comando sellado, en una sesión};
+  \begin{scope}[opacity=.22]\pic at (13.0,0) {pubkey=diagramserver};\end{scope}
+  \node[legendtext] at (13.45,0) {aún no lo guarda};
+\end{scope}
+\end{tikzpicture}
+\caption[Estados de propiedad.]{Estados de propiedad de un equipo y lo que los cambia. Cada estado
+muestra su código en \comando{STATUS}, lo que guarda su ATECC608C y cómo responde a un
+\comando{HELLO}.}
+\label{fig:estados}
+\end{figure}

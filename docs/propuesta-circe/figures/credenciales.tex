@@ -1,0 +1,67 @@
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    head/.style={nohyphen,anchor=west,font=\sffamily\scriptsize\bfseries,text=figmuted,inner sep=0pt},
+    cell/.style={nohyphen,anchor=west,align=left,font=\sffamily\scriptsize,text=figtext,inner sep=0pt,text width=#1},
+    cell/.default=31mm,
+    pass/.style={->,line width=.7pt,draw=black!45},
+    rowline/.style={draw=black!12,line width=.5pt}]
+% Cabecera
+\node[head] at (0,0) {Quién firma, con su clave privada};
+\node[head] at (5.0,0) {Qué firma};
+\node[head] at (10.85,0) {Quién lo comprueba, con qué clave pública};
+\draw[draw=black!35,line width=.6pt] (0,-.25)--(15.95,-.25);
+% Una fila por documento: quien lo firma, el documento y quien lo comprueba
+\def\row#1{-.95-1.3*(#1-1)}
+% 1. Firmware
+\pic[scale=.85] at (.45,{\row1}) {factory};
+\node[cell] at (1.05,{\row1}) {\textbf{EXXN}\\\secret{$k_{\mathrm{fw}}$}};
+\pic[scale=.62] at (5.4,{\row1}) {sheet};
+\pic[scale=.72] at (5.6,{\row1-.2}) {seal=diagramochre};
+\node[cell=39mm] at (6.0,{\row1}) {\textbf{Firmware}\\$\public{K_{\mathrm{fw}}}$ y $\public{K_{\mathrm{mfr}}}$, compiladas en él};
+\pic[scale=.8] at (11.3,{\row1}) {unit};
+\node[cell=40mm] at (11.8,{\row1}) {INFIMO las guarda: $\public{K_{\mathrm{fw}}}$ comprueba el firmware, y $\public{K_{\mathrm{mfr}}}$, los vouchers};
+% 2. Voucher
+\pic[scale=.85] at (.45,{\row2}) {factory};
+\node[cell] at (1.05,{\row2}) {\textbf{EXXN}\\\secret{$k_{\mathrm{mfr}}$}};
+\pic[scale=.62] at (5.4,{\row2}) {sheet};
+\pic[scale=.72] at (5.6,{\row2-.2}) {seal=diagramochre};
+\node[cell=39mm] at (6.0,{\row2}) {\textbf{Voucher}\\$\public{K_{\mathrm{own}}}$, para un número de serie};
+\pic[scale=.8] at (11.3,{\row2}) {unit};
+\node[cell=40mm] at (11.8,{\row2}) {INFIMO lo comprueba con $\public{K_{\mathrm{mfr}}}$ y guarda su propietario: SHA-256 de $\public{K_{\mathrm{own}}}$};
+% 3. Asignación
+\pic[scale=.85] at (.45,{\row3}) {owner};
+\node[cell] at (1.05,{\row3}) {\textbf{CIRCE}, propietario\\\secret{$k_{\mathrm{own}}$}};
+\pic[scale=.62] at (5.4,{\row3}) {sheet};
+\pic[scale=.72] at (5.6,{\row3-.2}) {seal=diagramserver};
+\node[cell=39mm] at (6.0,{\row3}) {\textbf{Asignación}\\SHA-256 de $\public{K_{\mathrm{host}}}$ y de $\public{K_{\mathrm{col}}}$, de los clientes, y $\public{K_{\mathrm{srv}}}$};
+\pic[scale=.8] at (11.3,{\row3}) {unit};
+\node[cell=40mm] at (11.8,{\row3}) {INFIMO la comprueba con $\public{K_{\mathrm{own}}}$, y en cada sesión solo admite esas dos claves};
+% 4. Autorización
+\pic[scale=.85] at (.45,{\row4}) {server};
+\node[cell] at (1.05,{\row4}) {\textbf{Servidor} de autorización\\\secret{$k_{\mathrm{srv}}$}};
+\pic[scale=.62] at (5.4,{\row4}) {card};
+\pic[scale=.72] at (5.65,{\row4-.18}) {seal=diagramserver};
+\node[cell=39mm] at (6.0,{\row4}) {\textbf{Autorización}\\usuario y derechos de una sesión};
+\pic[scale=.8] at (11.3,{\row4}) {unit};
+\node[cell=40mm] at (11.8,{\row4}) {INFIMO la comprueba con $\public{K_{\mathrm{srv}}}$ y concede esos derechos a la sesión de la aplicación de gestión};
+% 5. Certificado de dispositivo
+\pic[scale=.85] at (.45,{\row5}) {factory};
+\node[cell] at (1.05,{\row5}) {\textbf{EXXN}\\\secret{$k_{\mathrm{dca}}$}};
+\pic[scale=.62] at (5.4,{\row5}) {card=diagramochre};
+\pic[scale=.72] at (5.65,{\row5-.18}) {seal=diagramochre};
+\node[cell=39mm] at (6.0,{\row5}) {\textbf{Certificado de dispositivo}\\$\public{K_{\mathrm{dev}}}$, del ATECC608C del equipo};
+\pic[scale=.8] at (11.3,{\row5}) {computer};
+\node[cell=40mm] at (11.8,{\row5}) {Los clientes lo comprueban con $\public{K_{\mathrm{dca}}}$ y exigen $\public{K_{\mathrm{dev}}}$ en cada sesión};
+% Flechas y separadores de las filas
+\foreach \i in {1,...,5} {
+  \draw[pass] (4.3,{\row\i})--(4.95,{\row\i});
+  \draw[pass] (10.25,{\row\i})--(10.8,{\row\i});}
+\foreach \i in {1,...,4}
+  \draw[rowline] (0,{\row\i-.65})--(15.95,{\row\i-.65});
+\draw[draw=black!35,line width=.6pt] (0,{\row5-.65})--(15.95,{\row5-.65});
+\end{tikzpicture}
+\caption[Cadena de confianza.]{Cadena de confianza: quién firma cada documento, y con qué clave
+pública lo comprueba quien lo recibe.}
+\label{fig:credenciales}
+\end{figure}

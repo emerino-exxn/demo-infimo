@@ -1,0 +1,247 @@
+\chapter{Servidor de autorización}
+\label{ch:servidor}
+
+El servidor de autorización autentica a las personas que gestionan los equipos desde la aplicación
+de gestión. Para cada sesión de la aplicación, firma su usuario y los derechos de su rol; el equipo
+comprueba la firma con la $\Kp{srv}$ de su asignación y no guarda cuentas. El colector, que no
+tiene usuario, no usa el servidor (sección~\ref{sec:clientes}). El servidor es central: está fuera de las subestaciones, en
+la red de gestión del propietario, a la que tiene acceso el ordenador de gestión de cada subestación.
+Nunca habla con los equipos. Sirve a todas las instalaciones del propietario; está por decidir cómo
+atiende a varias.
+En la evaluación, es un ordenador Linux del laboratorio de CIRCE.
+
+La figura~\ref{fig:servidor} muestra el recorrido completo, que describen las
+secciones~\ref{sec:confianza-servidor} a~\ref{sec:autorizacion-sesion}: la aplicación de gestión autentica al
+servidor y la persona hace login (paso~1); la aplicación abre una sesión con el equipo (paso~2), y
+el servidor firma su autorización, que la aplicación lleva al equipo (paso~3).
+
+\input{figures/servidor}
+
+Cada parte guarda y comprueba lo que indica la tabla~\ref{tab:servidor-partes}.
+
+\begin{table}[htbp]
+\centering
+\caption{Qué guarda y qué comprueba cada parte.}
+\label{tab:servidor-partes}
+\begin{tabularx}{\textwidth}{@{}L{27mm}>{\setlength{\parskip}{1.5pt}}Y>{\setlength{\parskip}{1.5pt}}Y@{}}
+  \toprule
+  Parte & Guarda & Comprueba \\
+  \midrule
+  \conicono{computer}{Ordenador de gestión} &
+    \campo[15mm]{en su TPM}{$\kp{host}$}
+    \campo[15mm]{en disco}{$\Kp{srv}$\lsep la dirección del servidor}
+    \campo[15mm]{en memoria}{el token del login} &
+    \campo[17mm]{el servidor}{la firma de $\kp{srv}$ sobre su certificado TLS}
+    \campo[17mm]{autorización}{la firma de $\kp{srv}$, antes de enviarla} \\ \addlinespace[2pt]
+  \conicono{server}{Servidor} &
+    \campo[15mm]{en su TPM}{$\kp{srv}$}
+    \campo[15mm]{en disco}{su clave TLS\lsep$\Kp{host}$\lsep los roles\lsep los usuarios, con un hash con salt de cada contraseña} &
+    \campo[17mm]{login}{la firma, con la $\Kp{host}$ registrada\lsep la contraseña}
+    \campo[17mm]{autorización}{$\Kp{host}$ en la sesión} \\ \addlinespace[2pt]
+  \conicono{unit}{INFIMO} &
+    \campo[15mm]{ATECC608C}{SHA-256 de $\Kp{host}$ y de $\Kp{col}$\lsep$\Kp{srv}$} &
+    \campo[17mm]{handshake}{la clave del cliente\lsep la firma de \comando{CONFIRM}}
+    \campo[17mm]{autorización}{la firma de $\kp{srv}$} \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+Ningún secreto cruza la red en claro: la contraseña solo viaja dentro de TLS, de la aplicación al
+servidor, y nunca llega a un equipo. Además, $\kp{srv}$ no sale del TPM de su ordenador, ni
+$\kp{host}$ del TPM del ordenador de gestión.
+
+Sin el servidor, o sin el enlace de la red de gestión que lleva a él:
+
+\begin{itemize}
+  \item la aplicación solo abre sesiones con \derecho{VIEW}: nadie puede firmar una autorización, y
+        una hecha de antemano no sirve, porque cubre el $h_T$ de su sesión;
+  \item las sesiones ya autorizadas conservan sus derechos mientras sigan activas;
+  \item el colector sigue recogiendo el registro de auditoría: no necesita autorizaciones;
+  \item la función del equipo en la subestación, GOOSE incluido, no cambia.
+\end{itemize}
+
+\pending{Mecanismo para gestionar los equipos de una subestación cuando el servidor de
+autorización, o el enlace con él, no está disponible. Está pendiente de consensuar.}
+
+\section{La clave del servidor}
+\label{sec:clave-servidor}
+
+El TPM~2.0 del ordenador del servidor genera $\kp{srv}$, firma con ella y no permite exportarla
+(tabla~\ref{tab:servidor-tpm}). Quien tome el control del servidor puede hacer firmar al TPM
+mientras lo controle, pero no llevarse la clave. Además, lo que firme no le sirve después: cada binding es para el
+nonce de quien lo pide, y cada autorización, para el $h_T$ de una sesión. Las sesiones que
+autorice, en cambio, conservan sus derechos hasta que terminan, aunque el servidor se recupere o se
+reinicie (sección~\ref{sec:autorizacion-sesion}).
+
+La custodia de $\kp{srv}$ es responsabilidad del propietario (capítulo~\ref{ch:confianza}).
+
+\begin{table}[htbp]
+\centering
+\caption{El servidor, con su clave en el TPM de su ordenador.}
+\label{tab:servidor-tpm}
+\begin{tabularx}{\textwidth}{@{}L{40mm}Y@{}}
+  \toprule
+  Situación & Comportamiento \\
+  \midrule
+  Instalación & El TPM genera $\kp{srv}$, y firma con ella cada binding y cada autorización. El almacén del servidor guarda únicamente \code{server.tpm}, que solo ese TPM puede cargar \\ \addlinespace[2pt]
+  Arranque & Sin su clave en el TPM, el servidor no arranca. Cada arranque termina todos los logins \\ \addlinespace[2pt]
+  Una firma del TPM falla & El servidor vuelve a cargar la clave, una vez, y repite la firma; si tampoco la consigue, responde con 503 y se detiene \\ \addlinespace[2pt]
+  El servidor se detiene & systemd lo arranca de nuevo a los 5~s, hasta 5~arranques en 5~minutos, el inicial y los manuales incluidos; superado ese límite, no lo arranca \\ \addlinespace[2pt]
+  Se borra el TPM o se cambia la placa & La clave no tiene copia: la instalación necesita una clave de servidor nueva, y cada equipo, una asignación nueva \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Confianza en el servidor}
+\label{sec:confianza-servidor}
+
+La aplicación de gestión habla con el servidor por HTTPS, con TLS~1.3 y un certificado autofirmado: ninguna CA lo
+firma, y la aplicación no necesita conocerlo de antemano. La aplicación confía en el servidor solo por
+$\Kp{srv}$, mediante el binding de \code{/hello}, al principio del paso~1:
+
+\begin{enumerate}
+  \item la aplicación envía un nonce, $n_c$;
+  \item el servidor responde con un nonce suyo, $n_s$, y la firma con $\kp{srv}$ del certificado
+        TLS que presenta en esa conexión, $C_{\mathrm{TLS}}$:
+        \[
+          \sg{bind} = \mathrm{Sign}_{\kp{srv}}\bigl(\mathrm{SHA256}(\lab{bind} \cat n_c \cat n_s \cat \mathrm{SHA256}(C_{\mathrm{TLS}}))\bigr);
+        \]
+  \item la aplicación comprueba $\sg{bind}$ con $\Kp{srv}$, sobre el certificado que ve en esa conexión,
+        y lo fija: cada petición siguiente abre una conexión TLS nueva, y solo se envía si el
+        servidor presenta el mismo certificado.
+\end{enumerate}
+
+Un servidor sin $\kp{srv}$ no puede avalar su certificado, y la aplicación no le envía ni contraseñas ni
+peticiones. Un man-in-the-middle que reenvíe \code{/hello} al servidor legítimo obtiene la firma del
+certificado del servidor legítimo, no la del suyo, que es el que ve la aplicación. La clave TLS es
+distinta de $\kp{srv}$, que solo firma estos bindings y las autorizaciones, con labels distintos (tabla~\ref{tab:labels}).
+
+\section{Login}
+\label{sec:login}
+
+Con el servidor autenticado, la persona hace login con su usuario, $u$, y su contraseña. La
+aplicación los envía en \code{/login}, con $n_s$ y
+\[
+  \sg{login} = \mathrm{Sign}_{\kp{host}}\bigl(\mathrm{SHA256}(\lab{login} \cat n_s \cat u)\bigr),
+\]
+que firma el TPM. El login no lleva ninguna clave. El servidor comprueba, por este orden:
+
+\begin{enumerate}
+  \item el nonce: uno que dio hace menos de 60~s y no se ha usado;
+  \item la aplicación: que la firma se verifica con la $\Kp{host}$ que registró el administrador, de
+        modo que solo la aplicación de gestión de la instalación, mientras tiene su clave, puede probar
+        una contraseña;
+  \item el rate limiting: un intento a la vez, y ninguno en los 10~s siguientes a una contraseña
+        errónea;
+  \item la contraseña: su PBKDF2-HMAC-SHA256, con 200\,000 iteraciones y el salt del usuario,
+        comparado en tiempo constante, y un usuario inexistente tarda lo mismo y recibe la misma
+        respuesta que una contraseña errónea.
+\end{enumerate}
+
+Así se cumple el retraso tras un intento fallido que exige la Especificación Técnica [R1]: desde la
+aplicación se prueba como mucho una contraseña cada 10~s, y cada intento queda en el registro de auditoría. Un login aceptado
+recibe un \emph{token} aleatorio de 32 bytes, válido 12~horas, que la aplicación solo guarda en memoria.
+
+\section{Autorización de una sesión}
+\label{sec:autorizacion-sesion}
+
+Tras el login, la aplicación abre una sesión con el equipo (paso~2), con el handshake de la
+sección~\ref{sec:handshake}, y conserva el \comando{HELLO}, $H$, y la respuesta sin la firma del
+equipo, $A$, que fijan el $h_T$ de la sesión. Después pide su autorización en \code{/authorize},
+con su token, $H$ y $A$, y la lleva al equipo (paso~3), como describe la
+sección~\ref{sec:autorizacion}.
+
+El token basta para obtener autorizaciones, pero un token robado no sirve en otro ordenador: el
+servidor solo las firma para sesiones cuyo \comando{HELLO} lleva $\Kp{host}$, y el equipo solo
+completa una sesión tras un \comando{CONFIRM} firmado con $\kp{host}$, que no sale del TPM del
+ordenador de gestión.
+
+La tabla~\ref{tab:fin-login} recoge lo que termina un login, quién lo termina y qué pasa con las
+sesiones que autorizó. Un cambio de rol no lo termina: se aplica a la siguiente autorización.
+
+\begin{table}[htbp]
+\centering
+\caption{Lo que termina un login, y las sesiones que autorizó.}
+\label{tab:fin-login}
+\begin{tabularx}{\textwidth}{@{}L{52mm}L{40mm}Y@{}}
+  \toprule
+  Suceso & Termina el login & Sesiones autorizadas \\
+  \midrule
+  El logout de la persona, el login de otra persona en la aplicación o el cierre de la aplicación & La aplicación, con \code{/logout} & La aplicación las cierra y detiene las operaciones de esa persona \\ \addlinespace[2pt]
+  Las 12~horas del token & El servidor & Conservan sus derechos \\ \addlinespace[2pt]
+  El cambio de contraseña o el borrado del usuario, o una clave nueva de la aplicación en el servidor & El servidor, en la siguiente autorización del login & Conservan sus derechos \\ \addlinespace[2pt]
+  El reinicio del servidor & El servidor, que pierde todos los tokens & Conservan sus derechos \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+El equipo no limita la duración de una sesión autorizada: conserva su usuario y sus derechos hasta
+que termina, aunque termine el login que la autorizó. Una sesión termina, y con ella sus derechos,
+con:
+
+\begin{itemize}[topsep=2pt,itemsep=0pt]
+  \item su cierre por la aplicación (tabla~\ref{tab:fin-login});
+  \item 60~s sin peticiones, o el límite de records de sus claves (tabla~\ref{tab:limites-sesion});
+  \item una sesión nueva del mismo cliente;
+  \item una asignación que cambie los clientes o el servidor, la baja o la liberación
+        (sección~\ref{sec:estados});
+  \item el reinicio del equipo.
+\end{itemize}
+
+Así, los derechos de una sesión que sigue activa sin la aplicación que la abrió, como la de un
+ordenador de gestión perdido, se retiran con una asignación nueva, la baja o un reinicio del equipo.
+
+\section{Usuarios y roles}
+\label{sec:usuarios-roles}
+
+El servidor guarda los roles, con sus derechos, y los usuarios, con su rol y el hash de su
+contraseña. Los lee en cada login y en cada autorización, así que un cambio se aplica sin
+reiniciarlo. La tabla~\ref{tab:derechos-sesion} recoge los roles de una instalación nueva y los derechos de una sesión
+de la aplicación según el rol de su usuario.
+
+\begin{table}[htbp]
+\centering
+\caption{Derechos de una sesión de la aplicación de gestión, según el rol de su usuario, con los roles de una
+instalación nueva.}
+\label{tab:derechos-sesion}
+\setlength{\tabcolsep}{1.6pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}L{40mm}*{8}{l}@{}}
+  \toprule
+  Rol del usuario & \multicolumn{8}{l}{Derechos de la sesión} \\
+  \midrule
+  \code{viewer} & \derecho{VIEW} & \derecho{READ} & \derecho{REPORTING} & & & & & \\
+  \code{operator} & \derecho{VIEW} & \derecho{READ} & \derecho{REPORTING} & & & & \derecho{CONTROL} & \\
+  \code{engineer} & \derecho{VIEW} & \derecho{READ} & \derecho{REPORTING} & \derecho{FILEREAD} & \derecho{FILEWRITE} & \derecho{FILEMNGT} & \derecho{CONTROL} & \derecho{CONFIG} \\
+  Sin login, o contraseña errónea & \derecho{VIEW} & & & & & & & \\
+  \bottomrule
+\end{tabular*}
+\par\smallskip
+{\footnotesize\raggedright Las sesiones del colector, sin usuario, solo tienen \derecho{VIEW}; los logs del equipo son suyos por su clave (sección~\ref{sec:clientes}).\par}
+\end{table}
+
+\section{Auditoría del servidor}
+\label{sec:auditoria-servidor}
+
+El servidor registra cada evento en una línea JSON de \code{/var/log/infimo-auth/audit.log}, con
+la hora local y su diferencia con UTC, el usuario y el fingerprint de la clave de la aplicación
+(tabla~\ref{tab:eventos-servidor}). Conserva el fichero en curso y los 24 mensuales anteriores. Por
+su parte, el equipo registra el usuario y los derechos que concede a cada sesión
+(capítulo~\ref{ch:auditoria-firmware}): el usuario y la hora relacionan ambos registros.
+
+\begin{table}[htbp]
+\centering
+\caption{Eventos del registro de auditoría del servidor.}
+\label{tab:eventos-servidor}
+\begin{tabularx}{\textwidth}{@{}L{36mm}L{52mm}Y@{}}
+  \toprule
+  Evento & Cuándo & Lleva además \\
+  \midrule
+  \code{login} & Un login aceptado & --- \\
+  \code{login refused} & Un login rechazado & El motivo \\
+  \code{authorization} & Una autorización firmada & El fingerprint de la clave del equipo, los derechos y $h_T$ \\
+  \code{authorization refused} & Una autorización rechazada & El motivo \\
+  \code{login ended} & Un login terminado por un cambio del usuario & El motivo \\
+  \code{logout} & El logout de una persona & --- \\
+  \bottomrule
+\end{tabularx}
+\end{table}

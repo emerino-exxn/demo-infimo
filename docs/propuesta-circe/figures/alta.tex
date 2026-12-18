@@ -1,0 +1,110 @@
+\begin{figure}[p]
+\centering
+\begin{tikzpicture}
+\def\pc{1.4}
+\def\dev{15.2}
+\def\x{1.7}
+\def\dx{9.1}
+\def\dw{6.8}
+\wparty{\pc}{computer}{diagramblue}{Aplicación\\de gestión}
+\wparty{\dev}{unit}{diagramteal}{INFIMO}
+% 0. Lo que tiene cada parte antes de la primera trama
+\def\T{-1.3}
+\seqstep{\T}{0}{16}{0}{Antes}
+\partystate{p0}{.1}{\T-.65}{6.4}{4}{diagramblue}{Aplicación de gestión}
+\partyitem{p0}{1}{doc=diagramserver}{asignación 5, firmada por CIRCE con \secret{$k_{\mathrm{own}}$}}
+\partyitem{p0}{2}{priv=diagramblue}{\secret{$k_{\mathrm{host}}$} y \secret{$k_{\mathrm{col}}$}, en el TPM del ordenador}
+\partyitem{p0}{3}{pub=diagramserver}{\public{$K_{\mathrm{srv}}$}: la clave del servidor de su instalación}
+\partyitem{p0}{4}{cert=diagramochre}{certificado de dispositivo del equipo}
+\infimocard[owner=kept,ownerlabel=CIRCE,mfrno=2,ownno=4]{\dx}{\T-.65}{\dw}{INFIMO · Propietario: CIRCE}
+% 1. La aplicación lee el estado
+\def\T{-4.3}
+\seqstep{\T}{0}{16}{1}{La aplicación lee el estado firmado}
+\wreadstate{\T}{\x}{\pc}{\dev}{$c$}{01}{\wdigest}{\w{wdev}{fabr.}{2}\w{wdev}{prop.}{4}}{\w{wdev}{instalación}{\wzero}}
+% 2. La aplicación lo comprueba
+\def\T{-6.8}
+\seqstep{\T}{0}{16}{2}{La aplicación comprueba el estado}
+\wchecks{\x}{\T-.6}{%
+  \chk{\verify{K_{\mathrm{dev}}}{\sigma_{\mathrm{dev}}}{\sha{\ell_{\mathrm{est}} \cat c \cat \textit{estado}}}}
+  \chk{\of{NS}{estado} = \of{NS}{cert}}
+  \chk{\of{propietario}{estado} = \sha{\public{K_{\mathrm{own}}}}}}
+\partystate{p2}{10.3}{\T-.5}{5.6}{1}{diagramblue}{Aplicación de gestión}
+\partyitem[gained]{p2}{1}{data=diagramblue}{estado comprobado: de CIRCE, 2 · 4}
+% 3. La aplicación envía la asignación
+\def\T{-8.92}
+\seqstep{\T}{0}{16}{3}{La aplicación envía la asignación de CIRCE}
+\wframe{\T-1.1}{\x}{\pc}{\dev}{\comando{COMMISSION}}{%
+  \w{wop}{opcode}{15}\w{wop}{comando}{02}%
+  \wopen\w{wdoc}{formato}{02}\w{wdoc}{NS}{\wserial}\w{wdoc}{número}{5}\w{wpub}{$K_{\mathrm{own}}$}{\wkey}%
+  \w{wpub}{$K_{\mathrm{host}}$}{\wdigest}\w{wpub}{$K_{\mathrm{col}}$}{\wdigest}\w{wpub}{$K_{\mathrm{srv}}$}{\wkey}\w{wsig}{$\sigma_{\mathrm{own}}$}{\wsign}\wclose{asignación 5}}
+\wchecks{1.7}{\T-1.95}{%
+  \sgn{diagramserver}{\sigma_{\mathrm{own}} = \sign{k_{\mathrm{own}}}{\sha{\ell_{\mathrm{asg}} \cat \textit{asignación}}},\ \text{firmada por CIRCE}}}
+% 4. INFIMO comprueba la asignación, guarda la instalación y responde
+\def\T{-11.87}
+\seqstep{\T}{0}{16}{4}{INFIMO comprueba la asignación y guarda la instalación}
+\wchecks{\x}{\T-.6}{%
+  \chk{\of{formato}{asignación} = 02}
+  \chk{\of{NS}{asignación} = \of{NS}{equipo}}
+  \chk{\of{host}{asignación} \neq 0}
+  \chk{\of{host}{asignación} \neq \of{colector}{asignación}}
+  \chk{\sha{\public{K_{\mathrm{own}}}} = \textit{propietario}}
+  \chk{\verify{K_{\mathrm{own}}}{\sigma_{\mathrm{own}}}{\sha{\ell_{\mathrm{asg}} \cat \textit{asignación}}}}
+  \chk{\of{n}{asignación} = 5 > 4 = n_{\mathrm{own}}}}
+\infimocard[owner=kept,ownerlabel=CIRCE,installation=gained,mfrno=2,own=gained,ownno=5]{\dx}{\T-3.3}{\dw}{INFIMO · Dado de alta en la instalación}
+\wframe{\T-5.3}{\x}{\dev}{\pc}{Resultado}{%
+  \w{wop}{opcode}{15}\w{wop}{comando}{02}\w{wdev}{resultado}{00}}
+\wlifelines{\pc}{\dev}{-17.72}
+\end{tikzpicture}
+
+\smallskip
+{\small (a) La asignación del propietario da al equipo su instalación: sus dos clientes y la clave
+de su servidor.}
+
+\caption[Alta de un equipo en una instalación, trama a trama.]{Alta de un equipo en una instalación, trama a trama.
+\sealedmark~trama sellada; $n_{\mathrm{own}}$, último número aceptado del propietario.}
+\label{fig:alta}
+\end{figure}
+
+\begin{figure}[tbp]
+\ContinuedFloat
+\centering
+\begin{tikzpicture}
+\def\pc{1.4}
+\def\dev{15.2}
+\def\x{1.7}
+\wparty{\pc}{computer}{diagramblue}{Aplicación\\de gestión}
+\wparty{\dev}{unit}{diagramteal}{INFIMO}
+% 5. Una sesión de la aplicación, y el estado sellado en ella
+\def\T{-1.3}
+\seqstep{\T}{0}{16}{5}{Una sesión de la aplicación: lee el estado, sellado}
+\node[wname] (hs) at (\x,\T-.85) {Handshake};
+\node[wnote] at ([xshift=2.2mm]hs.base east) {\comando{HELLO}, su respuesta y \comando{CONFIRM} (figura~\ref{fig:handshake})};
+\draw[<->,line width=.7pt,draw=diagramteal] (\pc,\T-1.1)--(\dev,\T-1.1);
+\wchecks{\x}{\T-1.3}{%
+  \chk{\text{INFIMO: }\sha{\public{K_{\mathrm{host}}}} = \of{host}{asignación}}
+  \chk{\text{aplicación: }\of{K_{\mathrm{dev}}}{respuesta} = \of{K_{\mathrm{dev}}}{cert}}}
+\wframe{\T-2.65}{\x}{\pc}{\dev}{\comando{STATUS}}{%
+  \wseal\w{wop}{opcode}{15}\w{wop}{comando}{01}\wunseal}
+\wframe{\T-3.6}{\x}{\dev}{\pc}{Estado}{%
+  \wseal\w{wop}{opcode}{15}\w{wop}{comando}{01}%
+  \w{wdev}{estado}{02}\w{wdev}{NS}{\wserial}\w{wpub}{$K_{\mathrm{dev}}$}{\wkey}\w{wdev}{propietario}{\wdigest}%
+  \w{wdev}{fabr.}{2}\w{wdev}{prop.}{5}\w{wpub}{$K_{\mathrm{host}}$}{\wdigest}\w{wpub}{$K_{\mathrm{col}}$}{\wdigest}\w{wpub}{$K_{\mathrm{srv}}$}{\wkey}\wunseal}
+% 6. La aplicación lo comprueba: el alta, confirmada
+\def\T{-5.65}
+\seqstep{\T}{0}{16}{6}{La aplicación comprueba el estado: el alta, confirmada}
+\wchecks{\x}{\T-.6}{%
+  \chk{\mathrm{AES\text{-}GCM\text{-}Open}_{\secret{k\dir{cli}}}(\textit{record}):\ \text{el tag se verifica}}
+  \chk{\of{NS}{estado} = \of{NS}{cert}}
+  \chk{\of{propietario}{estado} = \sha{\public{K_{\mathrm{own}}}}}
+  \chk{\of{host}{estado} = \sha{\public{K_{\mathrm{host}}}},\ \of{colector}{estado} = \sha{\public{K_{\mathrm{col}}}}}
+  \chk{\of{K_{\mathrm{srv}}}{estado} = \public{K_{\mathrm{srv}}}}}
+\partystate{p6}{10.3}{\T-.5}{5.6}{1}{diagramblue}{Aplicación de gestión}
+\partyitem[gained]{p6}{1}{data=diagramblue}{estado comprobado: dado de alta, 2 · 5}
+\wlifelines{\pc}{\dev}{-8.15}
+\end{tikzpicture}
+
+\smallskip
+{\small (b) Una sesión de la aplicación confirma el alta.}
+
+\caption[]{Alta de un equipo en una instalación, trama a trama (continuación).}
+\end{figure}

@@ -1,0 +1,58 @@
+\chapter{Resolución de problemas}
+\label{ch:problemas}
+
+Las herramientas del propietario escriben sus mensajes en inglés. La tabla~\ref{tab:problemas} da
+la causa de los más frecuentes en la puesta en marcha y qué hacer. Cada mensaje es un fragmento
+literal; lo que va entre ángulos cambia de un caso a otro. Los rechazos de la unidad a un
+documento, \rej{FORMAT}, \rej{OWNER}, \rej{SIGNATURE}, \rej{SERIAL}, \rej{SEQUENCE}, \rej{STORE} y
+\rej{BUSY}, son los mismos en la herramienta y en la aplicación, y su causa está en la
+tabla~\ref{tab:documentos}.
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{56mm}>{\raggedright\arraybackslash}p{46mm}>{\raggedright\arraybackslash}p{\dimexpr\textwidth-102mm-4\tabcolsep\relax}@{}}
+\caption{Mensajes, causa y qué hacer.}\label{tab:problemas}\\
+\toprule
+Mensaje & Causa & Qué hacer \\
+\midrule\endfirsthead
+\caption[]{Mensajes, causa y qué hacer (continuación).}\\
+\toprule
+Mensaje & Causa & Qué hacer \\
+\midrule\endhead
+\bottomrule\endfoot
+  \multicolumn{3}{@{}l}{\textbf{Unidad y red}}\\*
+  \texttt{Give the PC adapter with -{}-lan-a or INFIMO\_MGMT\_LAN\_A} & No se ha elegido el adaptador & Fijar \code{INFIMO_MGMT_LAN_A} (\pasoref{P0}) \\
+  \code{No PC adapter '<nombre>'} & \code{INFIMO_MGMT_LAN_A} no es el nombre de un adaptador del puesto & Fijarla con el nombre exacto que lista \code{Get-NetAdapter} (\pasoref{P0}) \\
+  \code{No signed ownership state from <mac>} & Sin respuesta o sin firma en tres intentos: el adaptador, el cable, Npcap, una consola sin derechos de administrador u otra fuente que pide estados firmados a la unidad & Comprobar cada uno y repetir \\
+  \code{The ownership state of <mac> is not signed by the registered device key} & Otro equipo responde en esa MAC & Comparar el fingerprint con el de la tabla~\ref{tab:unidad} \\
+  \code{<mac> answers with the serial number <x>, not <y>} & La MAC del registro es de otro equipo & Corregirla con \code{device mac <serie> <mac>} \\
+  \code{The unit <mac> does not answer the discovery} & El script de \pasoref{P5} no encuentra la unidad: el adaptador, el cable o la alimentación & Comprobar cada uno y repetir \\
+  \code{The unit restarted with 4.0.0-dev.218+ff7771f}, o \code{The unit does not answer} & La actualización de \pasoref{P5} no terminó & Repetir el script; si la unidad no responde, apagarla y encenderla antes \\
+  Estado \code{unknown}, o sesiones rechazadas con \rej{INTERNAL} & La unidad no puede leer su elemento seguro & Leer de nuevo su estado; si el fallo persiste tras un reinicio, avisar a EXXN \\
+  \addlinespace[4pt]\multicolumn{3}{@{}l}{\textbf{Certificado y propiedad}}\\*
+  \code{Neither the store nor these tools have the public key of the device certification authority} & Las herramientas no llevan $\Kp{dca}$: no son las que EXXN prepara para CIRCE & Pedir a EXXN sus herramientas \\
+  \code{The certificate does not check with the device certification authority <fingerprint>} & El certificado no es el de la unidad, o las herramientas no son las que EXXN prepara para CIRCE & Pedir a EXXN el certificado y sus herramientas \\
+  \code{The certificate of the device <serie> does not check} & El certificado registrado no lo firma la CA de dispositivos de las herramientas: son otras herramientas u otro certificado & \code{device delete <serie>}, y repetir \pasoref{P1} con el certificado y las herramientas de EXXN \\
+  \code{<fichero> gives the device to another owner, not to circe} & El voucher es para otra clave de propietario & Enviar de nuevo \code{owner.pub} a EXXN (\pasoref{P3}) y pedir otro voucher \\
+  \code{<fichero> has the sequence number <n>, not above the last one} & El documento ya se usó, o la unidad aceptó otro posterior & Pedir a su firmante otro documento: a EXXN, un voucher; al propietario, una asignación o una liberación \\
+  \code{Owner voucher refused by the device: SIGNATURE} & El voucher no está firmado con la clave de fabricante que lleva el firmware de la unidad & Pedir a EXXN otro voucher \\
+  \code{The device belongs to another owner} & La unidad informa de otro propietario & Su propietario debe liberarla \\
+  \code{The device <serie> is not in the inventory of the owner circe} & Se ejecutó \code{sign} antes de que \pasoref{P5} registrara la unidad como de CIRCE & Completar \pasoref{P5} \\
+  \addlinespace[4pt]\multicolumn{3}{@{}l}{\textbf{Claves de la instalación}}\\*
+  \code{No owner selected}, o \code{No installation selected} & El almacén no tiene propietario o instalación en uso: falta \pasoref{P0}, o la consola usa otro almacén & Comprobar el almacén con \code{status} y ejecutar \texttt{use -{}-owner circe -{}-installation circe-lab} (\pasoref{P0}) \\
+  \code{The installation circe-lab has no key of its host} & El almacén del propietario no tiene aún $\Kp{host}$, la clave de la aplicación & Importarla (\pasoref{P8}) \\
+  \code{The installation circe-lab has no key of its authorization server} & El almacén no tiene aún $\Kp{srv}$ & \code{import server} (\pasoref{P6}) \\
+  \addlinespace[4pt]\multicolumn{3}{@{}l}{\textbf{Aplicación de gestión}}\\*
+  La unidad no está dada de alta \mbox{(\rej{UNCOMMISSIONED})} & La unidad no tiene instalación & Darla de alta (\pasoref{P9} y \pasoref{P11}) \\
+  La asignación de la unidad nombra otras claves de cliente (\rej{CLIENT}) & La unidad está dada de alta con otras claves: otro ordenador de gestión, u otras claves de este & Comparar los fingerprints del estado de la unidad con los de la aplicación; si difieren, dar de alta de nuevo la unidad (\pasoref{P9} y \pasoref{P11}) \\
+  Todas las autorizaciones rechazadas con \rej{AUTH} & La unidad guarda una clave de servidor distinta de la que firma las autorizaciones: se dio de alta con otro \code{server.pub}, por ejemplo antes de instalar de nuevo el servidor & Comparar el fingerprint del servidor del estado de la unidad con el de \code{status}; si difieren, dar de alta de nuevo la unidad (\pasoref{P9} y \pasoref{P11}) \\
+  \addlinespace[4pt]\multicolumn{3}{@{}l}{\textbf{Servidor de autorización}}\\*
+  \code{The server has no public key of the host of the installation circe-lab} & El servidor no tiene aún $\Kp{host}$, la clave de la aplicación & \code{infimo-auth-admin import host} (\pasoref{P8}) \\
+  \code{The login is not signed with the key of the host of the installation} & El servidor tiene una clave de la aplicación distinta de la de este ordenador & Comparar su fingerprint con el que muestra la aplicación, e importar la suya con \texttt{-{}-replace} (\pasoref{P8}) \\
+  \code{Wrong user or password for <usuario>}, o \code{Wait <n> s for another login on the host} & Una contraseña errónea o un usuario que el servidor no tiene; o un nuevo intento en los 10~s que siguen a un fallo & Comprobar el usuario con \code{infimo-auth-admin user show <usuario>} (\pasoref{P6}) y repetir pasados 10~s \\
+  \code{This computer has no TPM 2.0 ready} & El ordenador del servidor no tiene TPM~2.0, o lo tiene desactivado en su firmware & Activarlo en la configuración del firmware y repetir la instalación (\pasoref{P6}) \\
+  \code{The owner hierarchy of the TPM has a password} & La owner hierarchy del TPM del servidor tiene una contraseña, que el servidor no conoce & Quitarla, como administrador del ordenador, y repetir la instalación (\pasoref{P6}) \\
+  \code{The server cannot sign now: its TPM failed}, o el servicio \code{infimo-auth} detenido & El TPM del servidor no firmó, ni siquiera tras cargar de nuevo la clave. El servidor se detiene y systemd lo vuelve a arrancar, con un máximo de 5~arranques en 5~minutos. El log del servicio da el motivo: \code{journalctl -u infimo-auth -p err} &
+    \cond{Si el log dice que la clave no se carga en el TPM, actuar como en la fila siguiente}
+    \cond{Si no, corregir la causa y arrancar el servicio: \code{sudo systemctl reset-failed infimo-auth} y \code{sudo systemctl start infimo-auth}} \\
+  \code{Cannot start: The TPM refused the command <codigo>}, en el log del servicio & El TPM del servidor no carga \code{server.tpm}: se borró el TPM, se cambió la placa, o el fichero es de otro TPM. El mensaje completo da la respuesta del TPM & Si el TPM se borró o se sustituyó, recuperar el servidor con una clave nueva, como indica la tabla~\ref{tab:sucesos} \\
+  \code{Cannot start: TCP port 8443 of every address is not free}, al instalar o en el log del servicio & Otro programa del ordenador del servidor escucha en ese puerto; \code{sudo ss -ltnp 'sport = :8443'} muestra cuál & Pararlo, o dar al servidor otro puerto: cambiar \code{INFIMO_AUTH_PORT} en el fichero \code{authserver.conf} de \code{/etc/infimo-auth} y ejecutar \code{sudo systemctl reset-failed infimo-auth} y \code{sudo systemctl restart infimo-auth}. El cortafuegos (\pasoref{P6}) y la dirección del servidor en la aplicación (\pasoref{P7}) usan entonces ese puerto \\
+\end{longtable}

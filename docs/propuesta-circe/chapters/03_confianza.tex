@@ -1,0 +1,130 @@
+\chapter{Modelo de confianza y claves}
+\label{ch:confianza}
+
+EXXN, el propietario, cada instalación, sus dos clientes y cada equipo tienen sus propias claves,
+cada una con un uso concreto (tabla~\ref{tab:claves}). La privada, $k$, firma y no sale de quien la
+guarda; la pública, $K$, comprueba esas firmas y puede viajar por cualquier medio.
+
+INFIMO guarda $\kp{dev}$ en su elemento seguro, un ATECC608C. El servidor de autorización y los
+dos clientes de la instalación exigen un TPM~2.0 en su ordenador, que genera sus claves. La
+custodia de las claves del propietario y de la instalación es responsabilidad del propietario.
+
+\begin{table}[htbp]
+\centering
+\caption{Claves del sistema: quién guarda cada clave privada y qué firma con ella, y quién comprueba
+esas firmas con la clave pública y cómo la obtiene.}
+\label{tab:claves}
+\begin{tabularx}{\textwidth}{@{}L{18mm}L{37mm}L{31mm}R@{}}
+  \toprule
+  Clave & \conicono[.9]{privkey=secretvalue}{Quién guarda la privada} & \conicono[.62]{seal=signaturevalue}{Qué firma} & \conicono[.9]{pubkey=publicvalue}{Quién comprueba con la pública, y cómo la obtiene} \\
+  \midrule
+  \multicolumn{4}{@{}l}{\textbf{Comunes a todos los equipos}}\\*
+  $\kp{fw}$\newline{\footnotesize\color{figmuted}Firmware} & \conicono{factory}{EXXN} & Paquetes de firmware & INFIMO, compilada en su firmware \\ \addlinespace[2pt]
+  $\kp{mfr}$\newline{\footnotesize\color{figmuted}Fabricante} & \conicono{factory}{EXXN} & Vouchers & INFIMO, compilada en su firmware \\ \addlinespace[2pt]
+  $\kp{dca}$\newline{\footnotesize\color{figmuted}CA de dispositivos} & \conicono{factory}{EXXN} & Certificados de dispositivo & La aplicación, el colector y las herramientas de EXXN, que la llevan y no admiten otra. INFIMO no la tiene: no comprueba certificados de dispositivo \\
+  \addlinespace[4pt]\multicolumn{4}{@{}l}{\textbf{De cada propietario}}\\*
+  $\kp{own}$\newline{\footnotesize\color{figmuted}Propietario} & \conicono{owner}{CIRCE, en el almacén del propietario} & Asignaciones y liberaciones &
+    \cond{INFIMO, en el voucher; guarda su hash}
+    \cond{EXXN, para emitir el voucher}
+    \cond{La aplicación de gestión, con las claves de la instalación} \\
+  \addlinespace[4pt]\multicolumn{4}{@{}l}{\textbf{De cada instalación}}\\*
+  $\kp{srv}$\newline{\footnotesize\color{figmuted}Servidor} & \conicono{chip=diagramserver}{El TPM~2.0 del ordenador del servidor de autorización, que la genera y no deja exportarla} & Autorizaciones, y bindings de su certificado TLS (capítulo~\ref{ch:servidor}) &
+    \cond{INFIMO, en la asignación, para las autorizaciones}
+    \cond{La aplicación de gestión, al configurar la instalación} \\ \addlinespace[2pt]
+  $\kp{host}$, $\kp{col}$\newline{\footnotesize\color{figmuted}Aplicación de gestión y colector} & \conicono{chip=diagramblue}{El TPM del ordenador de gestión, que las genera y no deja exportarlas} & Handshakes de su cliente; $\kp{host}$, también logins &
+    \cond{INFIMO, en cada \comando{HELLO}, por su SHA-256, que fija la asignación}
+    \cond{El servidor de autorización, solo $\Kp{host}$, en cada login: la registra su administrador} \\
+  \addlinespace[4pt]\multicolumn{4}{@{}l}{\textbf{De cada equipo}}\\*
+  $\kp{dev}$\newline{\footnotesize\color{figmuted}Dispositivo} & \conicono{chip}{El ATECC608C de INFIMO, que la genera y no deja leerla} & Handshakes y estados de propiedad & Los clientes y el puesto del propietario, en el certificado de dispositivo, que EXXN entrega con cada suministro \\
+  \addlinespace[4pt]\multicolumn{4}{@{}l}{\textbf{De cada sesión}}\\*
+  Efímeras\newline{\footnotesize\color{figmuted}y de sesión} & \conicono{biglock}{Los dos extremos de la sesión} & No firman: acuerdan el secreto del que se derivan las claves de sesión, una por sentido & --- \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+Cada firma lleva su \emph{label}, $\ell$: un texto ASCII fijo, propio de cada uso, que precede a lo
+que se firma (tabla~\ref{tab:labels}). Así, una firma de $\kp{dev}$ sobre un estado de propiedad no
+vale como la de un handshake, ni al revés. La derivación de las claves de sesión también lleva el
+suyo. Solo las firmas de $\kp{fw}$, sobre los paquetes de firmware, no lo llevan.
+
+\begin{table}[htbp]
+\centering
+\caption{Labels de las firmas y de la derivación de las claves de sesión.}
+\label{tab:labels}
+\begin{tabularx}{\textwidth}{@{}L{19mm}L{58mm}Y@{}}
+  \toprule
+  Clave & Firma o deriva & Label \\
+  \midrule
+  $\kp{mfr}$ & Vouchers & \code{INFIMO owner voucher} \\
+  $\kp{dca}$ & Certificados de dispositivo & \code{INFIMO device certificate} \\
+  \multirow{2}{=}{$\kp{own}$} & Asignaciones, $\lab{asg}$ & \code{INFIMO installation assignment} \\
+   & Liberaciones & \code{INFIMO owner release} \\
+  \multirow{2}{=}{$\kp{srv}$} & Autorizaciones, $\lab{srv}$ & \code{INFIMO mgmt v3 authorization} \\
+   & Bindings de su certificado TLS, $\lab{bind}$ & \code{INFIMO authorization server binding} \\
+  $\kp{host}$, $\kp{col}$ & Handshakes, $\lab{cli}$ & \code{INFIMO mgmt v3 client} \\
+  $\kp{host}$ & Logins, $\lab{login}$ & \code{INFIMO authorization server login} \\
+  \multirow{2}{=}{$\kp{dev}$} & Handshakes, $\lab{dev}$ & \code{INFIMO mgmt v3 device} \\
+   & Estados de propiedad, $\lab{est}$ & \code{INFIMO ownership status} \\
+  $\secret{Z}$ & Claves de sesión, con HKDF, $\lab{keys}$ & \code{INFIMO mgmt v3 keys} \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+Nada del propietario ni de la instalación se compila en el firmware: el equipo conoce a su
+propietario por el voucher, y a sus clientes y la clave de su servidor, por la asignación. Así, un
+mismo firmware sirve a todos los equipos. La figura~\ref{fig:credenciales} muestra la cadena de
+confianza.
+
+\input{figures/credenciales}
+
+El servidor de autorización guarda de cada contraseña un PBKDF2-HMAC-SHA256 con salt, nunca la
+contraseña. Ninguna contraseña llega a un equipo ni se guarda en el ordenador de gestión: la
+aplicación la pide en cada login, y el colector no tiene usuario.
+
+\section{Clientes de la instalación}
+\label{sec:clientes}
+
+La instalación tiene dos clientes (tabla~\ref{tab:clientes}), con sus claves en el TPM del
+ordenador de gestión y con los roles \code{host} y \code{collector} (tabla~\ref{tab:terminos}). La
+asignación los fija por el SHA-256 de su clave pública, y el equipo no abre sesión con ninguna otra
+clave.
+
+\begin{table}[htbp]
+\centering
+\caption{Clientes de la instalación.}
+\label{tab:clientes}
+\begin{tabularx}{\textwidth}{@{}L{20mm}L{14mm}L{54mm}Y@{}}
+  \toprule
+  Cliente & Clave & Qué es & Qué reciben sus sesiones \\
+  \midrule
+  Aplicación de gestión & $\kp{host}$ & El cliente con el que las personas gestionan los equipos & \derecho{VIEW}, y después los derechos de la autorización de su usuario; la telemetría, si incluyen \derecho{REPORTING} \\ \addlinespace[2pt]
+  Colector & $\kp{col}$ & El servicio que recoge los logs y el registro de auditoría & \derecho{VIEW}, siempre; por su clave, los logs en vivo y la lectura del registro de auditoría \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{itemize}
+  \item El colector es un servicio, no una persona: no tiene usuario ni contraseña, no hace login y
+        no habla con el servidor de autorización. Su \comando{AUTHORIZE} recibe \rej{FORBIDDEN}.
+  \item Los logs se entregan solo al colector, identificado por su clave, sin necesidad de ningún
+        derecho: una sesión de la aplicación no los recibe ni lee el registro de auditoría, tenga los
+        derechos que tenga. Quien tome el control del colector puede leer los logs, pero no cambiar
+        ningún equipo.
+  \item Cada cliente mantiene una sola sesión a la vez con cada equipo (sección~\ref{sec:sesiones}).
+  \item La asignación lleva siempre el SHA-256 de la clave de la aplicación de gestión y, si la
+        instalación tiene colector, el de la suya, que debe ser distinta; si no lo tiene, ceros. El equipo rechaza una
+        asignación sin la clave de la aplicación o con la misma clave para los dos clientes
+        (tabla~\ref{tab:documentos}).
+  \item Sustituir el ordenador de gestión, o una de sus claves, exige una nueva asignación del
+        propietario; al recibirla, el equipo cierra todas sus sesiones.
+\end{itemize}
+
+\section{Identidad del dispositivo}
+\label{sec:identidad}
+
+Los clientes reconocen al equipo solo por su certificado de dispositivo, que EXXN emite en fábrica,
+tras comprobar que el equipo posee $\kp{dev}$. En cada sesión y cada estado de propiedad, las
+herramientas exigen la clave certificada para el número de serie del equipo esperado, y no abren
+sesión con un equipo que no esté en su inventario. No hay TOFU (\emph{trust on first use})
+ni opción de aceptar otra clave: una placa o un elemento seguro sustituidos son un equipo nuevo, con su propio
+certificado.

@@ -1,0 +1,46 @@
+\chapter*{Resumen ejecutivo}
+\markboth{Resumen ejecutivo}{Resumen ejecutivo}
+\addcontentsline{toc}{chapter}{Resumen ejecutivo}
+
+CIRCE evalúa la solución de ciberseguridad de los equipos INFIMO. En la evaluación, es el
+\emph{propietario} de los equipos y administra
+la \emph{instalación} en la que los gestiona; EXXN es el fabricante.
+
+INFIMO se gestiona por la red IEC~61850, con PRP o HSR, mediante un protocolo propio directamente
+sobre Ethernet, sin TCP/IP. La solución protege la gestión del equipo y su firmware; GOOSE viaja en claro.
+
+\begin{itemize}
+  \item \textbf{Raíz de confianza en hardware.} La clave privada de cada equipo nace en su
+        ATECC608C, que no deja leerla y hace todas las operaciones asimétricas.
+  \item \textbf{Canal seguro.} Cada sesión empieza con un handshake SIGMA de autenticación mutua,
+        como el de TLS~1.3, y usa una sola suite: ECDH efímero y ECDSA P-256, HKDF-SHA256 y records
+        AES-128-GCM con anti-replay.
+  \item \textbf{Clientes y usuarios.} Solo abren sesión los dos clientes que fija el propietario:
+        la aplicación de gestión y el colector del registro de auditoría, ambos en el mismo
+        ordenador de gestión de la subestación. Para cada sesión de la aplicación, el servidor de
+        autorización firma el usuario y sus derechos IEC~62351-8. El colector, sin usuario, solo
+        recoge los logs del equipo. El equipo comprueba cada operación y no guarda cuentas.
+  \item \textbf{Propiedad.} El voucher de EXXN vincula el equipo a la clave del propietario. Desde
+        entonces, solo el propietario lo da de alta, lo traslada o lo libera, con documentos
+        firmados de un solo uso. EXXN no conoce ninguna clave privada del propietario.
+  \item \textbf{Auditoría y firmware.} Los eventos de seguridad se guardan en la flash del equipo y
+        el colector los guarda en su archivo y, si lo hay, los lleva al SIEM. El firmware solo se actualiza por red con paquetes firmados
+        por EXXN.
+\end{itemize}
+
+\ifprocedimiento
+Para la evaluación, EXXN ha entregado a CIRCE una unidad INFIMO-I, que está en CIRCE sin
+propietario. Su puesta en marcha sigue tres pasos (figura~\ref{fig:hoja-ruta}):
+
+\begin{enumerate}
+  \item CIRCE crea sus claves y entrega a EXXN su clave pública de propietario.
+  \item EXXN le devuelve un voucher para esa clave. CIRCE lo envía a la unidad cuando actualiza,
+        una sola vez, su firmware de entrega.
+  \item CIRCE, ya sin EXXN, instala su servidor de autorización y el ordenador de gestión, con la
+        aplicación de gestión y el colector. Después da de alta la unidad en su instalación y la
+        pone en servicio.
+\end{enumerate}
+
+El capítulo~\ref{ch:comportamiento} describe el comportamiento de seguridad esperado: la referencia
+con la que se evalúa la solución.
+\fi

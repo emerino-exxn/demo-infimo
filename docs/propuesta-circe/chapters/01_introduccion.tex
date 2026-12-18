@@ -1,0 +1,253 @@
+\chapter{Introducción}
+\label{ch:introduccion}
+
+Este documento describe la solución de ciberseguridad de los equipos INFIMO
+(capítulos~\ref{ch:arquitectura} a~\ref{ch:iec62443}).
+
+\ifprocedimiento
+También describe la puesta en marcha completa de la unidad INFIMO-I que EXXN ha entregado a CIRCE
+(sección~\ref{sec:unidad}). CIRCE ejecuta y puede examinar cada paso que se dará en servicio.
+Esta parte se organiza así:
+
+\begin{itemize}
+  \item \textbf{Capítulos~\ref{ch:preparacion} a~\ref{ch:operacion}:} lo que CIRCE hace con la
+        unidad, paso a paso;
+  \item \textbf{Capítulo~\ref{ch:comportamiento}:} el comportamiento esperado en cada propiedad de
+        seguridad y dónde queda constancia de él;
+  \item \textbf{Anexo~\ref{ch:problemas}:} la causa de los mensajes de las herramientas y qué
+        hacer ante ellos.
+\end{itemize}
+\fi
+
+\section{Papeles en la evaluación}
+\label{sec:papeles}
+
+La solución reparte la confianza entre el fabricante, el propietario de los equipos y cada
+instalación en la que este los gestiona. Cada uno tiene sus claves (capítulo~\ref{ch:confianza}).
+En la evaluación, CIRCE desempeña todos los papeles salvo el de fabricante, que es de EXXN
+(tabla~\ref{tab:papeles}).
+
+\begin{table}[htbp]
+\centering
+\caption{Papeles y responsabilidades, en servicio y en la evaluación.}
+\label{tab:papeles}
+\begin{tabularx}{\textwidth}{@{}L{36mm}L{28mm}R@{}}
+  \toprule
+  Papel & En la evaluación & Responsabilidades \\
+  \midrule
+  Fabricante & EXXN &
+    \cond{Custodia $\kp{fw}$, $\kp{mfr}$ y $\kp{dca}$: firma el firmware y certifica la clave de cada equipo}
+    \cond{Entrega la unidad y el material de la evaluación}
+    \cond{Emite el voucher de CIRCE para $\Kp{own}$} \\ \addlinespace[2pt]
+  Propietario & CIRCE &
+    \cond{Custodia el almacén, con $\kp{own}$, y entrega $\Kp{own}$ a EXXN}
+    \cond{Envía el voucher a la unidad}
+    \cond{Firma las asignaciones que dan de alta sus equipos y fijan las claves de la aplicación de gestión, del colector y del servidor de la instalación}
+    \cond{Firma las liberaciones, como la de la unidad al terminar} \\ \addlinespace[2pt]
+  Administrador de la instalación & CIRCE &
+    \cond{Instala y opera el servidor de autorización, cuyo TPM genera y guarda $\kp{srv}$}
+    \cond{Registra en él la clave de la aplicación de gestión, $\Kp{host}$, y gestiona los usuarios} \\ \addlinespace[2pt]
+  Administrador del ordenador de gestión & CIRCE &
+    \cond{Instala la aplicación de gestión y el colector, cuyo instalador crea $\kp{host}$ y $\kp{col}$ en el TPM, y entrega sus claves públicas}
+    \cond{Configura la instalación con $\Kp{own}$ y $\Kp{srv}$} \\ \addlinespace[2pt]
+  Ingeniero & CIRCE &
+    \cond{Da de alta, pone en servicio, mantiene y da de baja los equipos}
+    \cond{Envía las liberaciones que firma el propietario} \\ \addlinespace[2pt]
+  La unidad & --- &
+    \cond{Comprueba documentos, clientes, autorizaciones y derechos; protege la comunicación y mantiene el registro de auditoría} \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+Una vez emitido el voucher, EXXN no interviene: no conoce ninguna clave privada de CIRCE ni puede dar de alta
+la unidad, abrir sesiones con ella ni autorizar a ningún usuario.
+
+% La unidad entregada, solo en la edición completa: sus datos sirven a los pasos
+\ifprocedimiento
+\section{Unidad entregada}
+\label{sec:unidad}
+
+\begin{table}[htbp]
+\centering
+\caption{Unidad entregada a CIRCE.}
+\label{tab:unidad}
+\begin{tabularx}{\textwidth}{@{}L{52mm}Y@{}}
+  \toprule
+  Dato & Valor \\
+  \midrule
+  Modelo & INFIMO-I, \hwversion{} del hardware \\
+  Número de serie & \code{0123485F3BB6240201} \\
+  Dirección MAC & \code{78:3D:5B:00:00:50} \\
+  Versión de firmware & \code{4.0.0-dev.218+ff7771f} \\
+  Fingerprint de la clave del dispositivo & \code{6cca2391979785c7} \\
+  Estado de propiedad & Sin propietario, sin instalación \\
+  Últimos números aceptados & Fabricante 1, propietario 3 \\
+  Configuración & Sin CID, en modo aislado \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{De fábrica.} EXXN ha registrado la unidad con su certificado de dispositivo, le ha
+        dado su MAC y su calibración, y la ha liberado. Su elemento seguro no conserva ninguna
+        clave de la instalación de pruebas de la fábrica. Sus números de secuencia invalidan
+        cualquier copia de los documentos de fábrica (sección~\ref{sec:mecanismos}).
+  \item \textbf{Sin CID.} Se comunica, pero no publica, no se suscribe ni ejecuta lógica de
+        aplicación.
+  \item \textbf{En modo aislado.} Sus salidas de operación actúan, pero las etapas de aislamiento
+        cortan sus circuitos hacia la aparamenta.
+  \item \textbf{Con su firmware de entrega,} anterior a la solución que describe este documento.
+        CIRCE lo actualiza una vez, antes de cualquier otra operación con la unidad (\pasoref{P5}).
+\end{itemize}
+\fi
+
+% La sección es su tabla: su título no se queda solo al pie de una página
+\Needspace{16\baselineskip}
+\section{Documentos de referencia}
+
+\begin{table}[htbp]
+\centering
+\caption{Documentos de referencia.}
+\label{tab:referencias}
+\begin{tabularx}{\textwidth}{@{}L{12mm}Y@{}}
+  \toprule
+  Ref. & Documento \\
+  \midrule
+  {[R1]} & INFIMO. Especificación Técnica, edición B, diciembre de 2023 \\
+  {[R2]} & IEC 62443-4-2:2019, requisitos técnicos de seguridad para componentes IACS \\
+  {[R3]} & IEC 62351-8:2020, control de acceso basado en roles \\
+  {[R4]} & H. Krawczyk, \emph{SIGMA: The ``SIGn-and-MAc'' Approach to Authenticated Diffie-Hellman}, CRYPTO 2003 \\
+  {[R5]} & Microchip, ATECC608C-TFLXTLS, configuración TrustFLEX \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Notación y términos}
+
+La tabla~\ref{tab:notacion} da la notación, con los colores de las figuras, y la
+tabla~\ref{tab:terminos}, los términos propios de la solución. Las claves asimétricas son P-256; el
+subíndice nombra cada clave (tabla~\ref{tab:claves}).
+
+\begin{table}[htbp]
+\centering
+\caption{Notación.}
+\label{tab:notacion}
+\begin{tabularx}{\textwidth}{@{}L{30mm}Y@{}}
+  \toprule
+  Notación & Significado \\
+  \midrule
+  $\kp{x}$, $\Kp{x}$ & El par de claves de $x$: la privada, en magenta como todo secreto, y la pública, en azul \\
+  $\ep{x}$, $\Ep{x}$ & Un par efímero de $x$, para una sola sesión \\
+  $\sg{x}$ & Una firma de $\kp{x}$, en marrón \\
+  $\lab{x}$ & Un \emph{label}: el texto fijo que separa los usos de una clave (tabla~\ref{tab:labels}) \\
+  $a \cat b$ & La concatenación de $a$ y $b$ \\
+  Fingerprint & Los 8 primeros bytes del SHA-256 de una clave pública, en hexadecimal, con los que las herramientas y la aplicación la identifican. El equipo guarda y compara siempre el SHA-256 completo, o la clave entera \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Términos del documento.}
+\label{tab:terminos}
+\begin{tabularx}{\textwidth}{@{}L{40mm}Y@{}}
+  \toprule
+  Término & Significado \\
+  \midrule
+  Instalación & Un dominio de confianza: los equipos, su aplicación de gestión, su colector y los usuarios que comparten una clave del servidor de autorización. En servicio, una subestación; en la evaluación, el laboratorio de CIRCE \\
+  Propietario & El titular de la clave de propietario: decide en qué instalación sirve cada uno de sus equipos \\
+  Voucher & Documento del fabricante que da un equipo a su propietario \\
+  Asignación & Documento del propietario que da de alta un equipo en una instalación \\
+  Baja & Operación que quita a un equipo las claves de su instalación \\
+  Liberación & Documento del propietario que deja un equipo sin propietario \\
+  Ordenador de gestión & El ordenador fijo de la subestación, en la red IEC~61850 y en la red de gestión, con los dos clientes de la instalación. Su TPM guarda las claves de los dos \\
+  Aplicación de gestión & El cliente con el que las personas gestionan los equipos. Su rol, en la asignación y en las herramientas, es \code{host}, y su clave, $\kp{host}$, está en el TPM del ordenador de gestión \\
+  Colector & El servicio del ordenador de gestión que recoge los logs y el registro de auditoría de los equipos, y los entrega a su archivo y, si lo hay, al SIEM. Su rol es \code{collector}, y su clave, $\kp{col}$, distinta de la de la aplicación, está en el mismo TPM. No tiene usuario \\
+  Cliente & La aplicación de gestión o el colector: los dos únicos que abren sesiones con los equipos de su instalación \\
+  Almacén del propietario & Carpeta en la que la herramienta del propietario, \code{infimoadmin.py}, guarda la clave del propietario y las claves públicas de cada instalación \\
+  Puesto del propietario & Ordenador que guarda el almacén del propietario. No es un cliente: firma documentos y lee el estado firmado de los equipos, pero no abre sesiones \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+\Needspace{12\baselineskip}
+\section{Características principales}
+\label{sec:caracteristicas}
+
+La tabla~\ref{tab:caracteristicas} resume qué hace la solución, y la tabla~\ref{tab:limites}, sus
+límites: los parámetros con los que funciona y las limitaciones que declara. Cada fila remite a la
+sección que la describe.
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{38mm}>{\raggedright\arraybackslash}p{\dimexpr\textwidth-38mm-14mm-4\tabcolsep\relax}>{\raggedright\arraybackslash}p{14mm}@{}}
+\caption[Características principales.]{Características principales de la solución.}\label{tab:caracteristicas}\\
+\toprule
+Característica & Cómo & Sección \\
+\midrule\endfirsthead
+\caption[]{Características principales (continuación).}\\
+\toprule
+Característica & Cómo & Sección \\
+\midrule\endhead
+\bottomrule\endfoot
+\multicolumn{3}{@{}l}{\textbf{Red y protocolo}}\\*
+  Red del equipo & Solo la red IEC~61850 (LAN~A y LAN~B, con PRP o HSR), por la que viajan GOOSE y la gestión del equipo & \ref{sec:trafico} \\
+  Protocolo de gestión & Propio, directamente sobre Ethernet: el equipo no tiene pila IP. Solo el descubrimiento usa multicast & \ref{sec:protocolo} \\
+  \addlinespace[5pt]\multicolumn{3}{@{}l}{\textbf{Claves e identidad}}\\*
+  Raíz de confianza & El ATECC608C genera la clave privada del equipo, $\kp{dev}$, no deja leerla y hace todas las operaciones asimétricas & \ref{ch:confianza} \\
+  Identidad del equipo & Su certificado de dispositivo, firmado por EXXN; los clientes no aceptan ninguna otra clave para él & \ref{sec:identidad} \\
+  Clientes & Dos por instalación, la aplicación de gestión y el colector; la asignación fija cada uno por el SHA-256 de su clave & \ref{sec:clientes} \\
+  Derechos & La aplicación de gestión recibe los que el servidor autoriza a su usuario, entre los 8 derechos de IEC~62351-8 que usa el equipo (\derecho{VIEW}, \derecho{READ}, \derecho{REPORTING}, \derecho{FILEREAD}, \derecho{FILEWRITE}, \derecho{FILEMNGT}, \derecho{CONTROL} y \derecho{CONFIG}); el colector, sin usuario, solo \derecho{VIEW} & \ref{sec:autorizacion} \\
+  Logs del equipo & Solo los recibe el colector: los mensajes en vivo y el registro de auditoría & \ref{sec:clientes} \\
+  \addlinespace[5pt]\multicolumn{3}{@{}l}{\textbf{Propiedad}}\\*
+  Documentos & Voucher, asignación y liberación: firmados, para un equipo concreto y de un solo uso & \ref{sec:documentos} \\
+  Números de secuencia & Cada documento lleva uno mayor que el último aceptado, de EXXN o del propietario, por lo que ninguno vale dos veces & \ref{sec:mecanismos} \\
+  \addlinespace[5pt]\multicolumn{3}{@{}l}{\textbf{Canal de gestión}}\\*
+  Suite criptográfica & Una sola, sin negociación: ECDH P-256 efímero, ECDSA P-256 con SHA-256, HKDF-SHA256 y AES-128-GCM & \ref{sec:suite} \\
+  Anti-replay & Cada record lleva un número de secuencia de 64~bits por sentido: el equipo rechaza uno repetido o anterior, y el cliente, uno repetido o fuera de una ventana de 64 & \ref{sec:records} \\
+  \addlinespace[5pt]\multicolumn{3}{@{}l}{\textbf{Servidor de autorización}}\\*
+  Ubicación & Fuera de las subestaciones, en la red de gestión; sirve a todas las instalaciones del propietario y nunca habla con los equipos & \ref{ch:servidor} \\
+  Clave del servidor & En el TPM~2.0 de su ordenador, que la genera y no deja exportarla & \ref{sec:clave-servidor} \\
+  Conexión & HTTPS con TLS~1.3; la aplicación de gestión reconoce al servidor por su clave pública, $\Kp{srv}$ & \ref{sec:confianza-servidor} \\
+  Contraseñas & El servidor guarda de cada una solo un PBKDF2-HMAC-SHA256 con salt; nunca llegan a un equipo & \ref{sec:login} \\
+  Login & Solo desde la aplicación de gestión de la instalación; su token se guarda solo en la memoria de la aplicación & \ref{sec:login} \\
+  Sin servidor o sin enlace & Las sesiones nuevas de la aplicación de gestión solo tienen \derecho{VIEW}; las ya autorizadas conservan sus derechos. El colector y la función del equipo no cambian & \ref{ch:servidor} \\
+  Usuarios y roles & Usuarios sin límite; cada instalación empieza con tres roles: \code{viewer}, \code{operator} y \code{engineer} & \ref{sec:usuarios-roles} \\
+  \addlinespace[5pt]\multicolumn{3}{@{}l}{\textbf{Registro de auditoría del equipo}}\\*
+  Eventos & Los de la tabla~\ref{tab:que-registra}: las sesiones y los handshakes que fallan, los \comando{HELLO} de otras claves, cada operación que lee el CID o modifica el equipo, los rechazos de una sesión, el fin de cada transferencia de un fichero al equipo, el resultado de cada actualización de firmware y cada arranque & \ref{sec:auditoria} \\
+  Integridad & Un CRC por registro; ninguna operación lo modifica ni lo borra, ni siquiera la baja, la liberación o un cambio de propietario & \ref{sec:auditoria} \\
+  Recogida & El colector, en el ordenador de gestión, lo guarda en su archivo y, si lo hay, lo envía al SIEM por syslog sobre TLS & \ref{sec:auditoria} \\
+  \addlinespace[5pt]\multicolumn{3}{@{}l}{\textbf{Firmware}}\\*
+  Actualización & Solo paquetes de EXXN para su modelo, firmados con $\kp{fw}$; el elemento seguro comprueba la firma antes de escribir nada. Exige \derecho{FILEWRITE} & \ref{sec:firmware} \\
+\end{longtable}
+
+\Needspace{8\baselineskip}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{38mm}>{\raggedright\arraybackslash}p{\dimexpr\textwidth-38mm-14mm-4\tabcolsep\relax}>{\raggedright\arraybackslash}p{14mm}@{}}
+\caption[Límites de la solución.]{Límites de la solución: parámetros y limitaciones declaradas.}\label{tab:limites}\\
+\toprule
+Límite & Valor & Sección \\
+\midrule\endfirsthead
+\caption[]{Límites de la solución (continuación).}\\
+\toprule
+Límite & Valor & Sección \\
+\midrule\endhead
+\bottomrule\endfoot
+\multicolumn{3}{@{}l}{\textbf{Parámetros}}\\*
+  Sesiones simultáneas & 4 slots: la sesión establecida de cada cliente y dos para handshakes en curso; uno nuevo sustituye al más antiguo & \ref{sec:sesiones} \\
+  Ritmo de handshakes & Uno nuevo por segundo como mucho, entre los dos clientes; no afecta a las sesiones establecidas & \ref{sec:sesiones} \\
+  Tiempos de una sesión & 5~s para confirmar el handshake; se cierra tras 60~s sin peticiones & \ref{sec:sesiones} \\
+  Ritmo de documentos & Uno por segundo como mucho, venga de donde venga & \ref{sec:documentos} \\
+  Nombre de un usuario & Hasta 32~bytes de UTF-8 & \ref{sec:autorizacion} \\
+  Contraseñas & 200\,000 iteraciones de PBKDF2 & \ref{sec:login} \\
+  Intentos de login & Uno a la vez; ninguno en los 10~s siguientes a una contraseña errónea & \ref{sec:login} \\
+  Token del login & 32~bytes aleatorios, válido 12~horas & \ref{sec:login} \\
+  Auditoría del servidor & El fichero en curso y los 24 mensuales anteriores & \ref{sec:auditoria-servidor} \\
+  Capacidad del registro & Al menos 2\,295 registros, 5\,610 de longitud típica; los nuevos sustituyen a los más antiguos & \ref{sec:auditoria} \\
+  Ritmo de escritura del registro & 200 registros seguidos tras cada arranque y después uno cada 2~s, compartidos por todos los eventos; los que exceden el ritmo se cuentan & \ref{sec:auditoria} \\
+  \addlinespace[5pt]\multicolumn{3}{@{}l}{\textbf{Limitaciones declaradas}}\\*
+  Acceso físico & La consola UART y el JTAG quedan fuera de alcance; el arranque no verifica la imagen & \ref{sec:alcance} \\
+  Emisor en la red IEC~61850 & Sin ninguna clave, puede retrasar los handshakes nuevos, los documentos y los estados firmados, y agotar el ritmo de escritura del registro. No puede tocar las sesiones establecidas, la protección ni GOOSE & \ref{sec:alcance} \\
+  GOOSE & Viaja en claro: la solución protege la gestión del equipo y su firmware & \ref{sec:alcance} \\
+  Versión del firmware & El equipo admite cualquier paquete firmado para su modelo, también de una versión anterior & \ref{sec:firmware} \\
+  Sesión autorizada & Sin duración máxima: conserva sus derechos hasta que termina, aunque su login finalice & \ref{sec:autorizacion-sesion} \\
+  Marca de tiempo del registro & Sin hora de calendario: número de arranque y tiempo desde el arranque & \ref{sec:auditoria} \\
+  Custodia de claves & La de las claves del propietario y de la instalación es responsabilidad del propietario & \ref{ch:confianza} \\
+\end{longtable}

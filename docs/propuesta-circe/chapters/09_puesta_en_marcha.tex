@@ -1,0 +1,538 @@
+\chapter{Procedimiento de puesta en marcha}
+\label{ch:puesta-en-marcha}
+
+Cada paso indica quién lo ejecuta y dónde, qué hace y cómo se comprueba. Los pasos se dan en
+orden, desde \pasoref{P0}. Los comandos de las herramientas se ejecutan en el puesto del
+propietario, en la consola que prepara \pasoref{P0}. Llevan ya el número de serie de la unidad,
+\code{0123485F3BB6240201}, y su dirección MAC, \code{78:3D:5B:00:00:50} (tabla~\ref{tab:unidad}).
+
+Si un paso falla, antes de seguir se comprueba qué llegó a hacerse. Un fallo de comunicación tras
+enviar un documento no demuestra que la unidad lo rechazara: el estado autenticado dice si surtió
+efecto. Lo muestra \code{infimoadmin.py ownership 0123485F3BB6240201} en el puesto del propietario
+y, desde \pasoref{P11}, con la unidad en su inventario, la aplicación de gestión
+(sección~\ref{sec:herramientas}). Un número de secuencia reservado al preparar un documento no se
+vuelve a usar, aunque la preparación falle. El anexo~\ref{ch:problemas} da la causa de cada mensaje
+y qué hacer. Un comando que no cabe en una línea del documento continúa en la siguiente, pero se
+escribe en una sola; y una línea de salida que no cabe continúa en la siguiente, aunque la
+herramienta la muestre en una sola.
+
+Cada comprobación da la salida esperada, tal como aparece. Entre \code{<} y \code{>} van los
+valores que dependen del ordenador o del momento: \code{<usuario>}, la cuenta de Windows del puesto
+del propietario; \code{<puesto>}, la ruta en la que se copia la carpeta \code{puesto-propietario}
+(\pasoref{P0}); \code{<fecha>}, la fecha y la hora; y los fingerprints de las claves que se crean
+durante el procedimiento: \code{<fp-propietario>}, de \pasoref{P2}; \code{<fp-servidor>}, de
+\pasoref{P6}; y \code{<fp-aplicacion>} y \code{<fp-colector>}, de \pasoref{P7}. En los eventos,
+\code{<mac-ordenador>} es la MAC del ordenador de gestión y \code{<sesion>}, el identificador de
+cada sesión, distinto en cada una. Un mismo nombre es
+el mismo valor en todas las salidas. Los fingerprints de la CA de dispositivos y de la unidad se
+conocen de antemano y aparecen tal cual.
+
+\section{Puesto del propietario}
+
+\paso{P0}{CIRCE, como propietario · puesto del propietario}{Herramientas, almacén y consola}
+
+El puesto del propietario cumple los requisitos de la tabla~\ref{tab:banco}.
+
+\begin{enumerate}
+  \item \textbf{Instalar los requisitos:} Python~3.12 o posterior, con sus dos paquetes, y Npcap,
+        desde su instalador, con el modo compatible con WinPcap:
+\begin{lstlisting}
+python --version
+python -m pip install cryptography scapy
+\end{lstlisting}
+  \item \textbf{Copiar la carpeta} \code{puesto-propietario} de la entrega al puesto, tal como
+        está (tabla~\ref{tab:entrega}). Su subcarpeta \code{unidad} tiene el certificado y el
+        paquete de firmware de la unidad.
+  \item \textbf{Abrir PowerShell como administrador,} en la raíz de \code{puesto-propietario}, y
+        descomprimir en ella el paquete de la herramienta, que crea la carpeta \code{infimoadmin-0.1.0}
+        (tabla~\ref{tab:herramienta}). Todos los comandos del puesto se ejecutan en esta consola,
+        desde esa carpeta:
+\begin{lstlisting}
+Expand-Archive infimoadmin-0.1.0.zip .
+cd infimoadmin-0.1.0
+\end{lstlisting}
+  \item \textbf{Crear el almacén} (sección~\ref{sec:herramientas}) con el propietario y la
+        instalación en uso, \code{circe} y \code{circe-lab}:
+\begin{lstlisting}[breakatwhitespace=true]
+python tools\infimoadmin\infimoadmin.py use --owner circe --installation circe-lab
+\end{lstlisting}
+  \item \textbf{Elegir el adaptador del puesto,} el que se conectará a la unidad en \pasoref{P5},
+        por el nombre con el que lo lista \code{Get-NetAdapter}. La variable solo vale en esta
+        consola; en otra, hay que fijarla de nuevo.
+\begin{lstlisting}
+Get-NetAdapter
+$env:INFIMO_MGMT_LAN_A = "<adaptador>"
+\end{lstlisting}
+\end{enumerate}
+
+\begin{comprobacion}
+El estado del almacén:
+\begin{lstlisting}
+python tools\infimoadmin\infimoadmin.py status
+\end{lstlisting}
+muestra:
+\begin{lstlisting}[style=salida]
+Tools:                          infimoadmin 0.1.0
+Store:                          C:\Users\<usuario>\.infimo (of an owner)
+Owner:                          circe
+Installation:                   circe-lab
+Device certification authority: d71917fbe67f6481  <puesto>\infimoadmin-0.1.0\tools\infimoadmin\device_ca.pub (of these tools)
+Owner key:                      missing  C:\Users\<usuario>\.infimo\owners\circe\owner.key
+Authorization server key:       missing: 'import server'
+Host key:                       missing: 'import host'
+Collector key:                  none: the installation has no collector
+Devices:                        0
+\end{lstlisting}
+\end{comprobacion}
+
+\section{Claves y propiedad}
+
+\paso{P1}{CIRCE, como propietario · puesto del propietario}{Registro de la unidad}
+
+La unidad se registra en el almacén con su certificado de dispositivo y su MAC.
+
+\begin{lstlisting}[breakatwhitespace=true]
+python tools\infimoadmin\infimoadmin.py device import ..\unidad\0123485F3BB6240201.cert --mac 78:3D:5B:00:00:50
+\end{lstlisting}
+
+\begin{comprobacion}
+\code{device import} muestra el número de serie, el modelo y la MAC de la tabla~\ref{tab:unidad}, y
+el certificado como válido:
+\begin{lstlisting}[style=salida]
+Serial number:            0123485F3BB6240201
+Model:                    infimo-i
+MAC:                      78:3D:5B:00:00:50
+Key fingerprint:          6cca2391979785c7
+Public key:               1315c2d2debcc89d105ed402147616fb
+                          9bf36664d9ab1e375a04ca3dbc1c08a3
+                          0081b180be03355a9db1a1322d91d108
+                          36915de6d68f76d89f164f045aee4780
+Signature:                4a630626c798182b8ab1c8207b370d86
+                          a1dfa397bcec7187c7baad740a742063
+                          6cde1b2c117147737f64b596324d2ffa
+                          6c7d5c49cee60bb14c9025d0ba8c3abf
+Check:                    valid for the device certification authority
+Owner:                    none known
+Installation:             none known
+Last authenticated state: none read
+Registered:               <fecha>
+Folder:                   C:\Users\<usuario>\.infimo\manufacturer\devices\0123485F3BB6240201
+\end{lstlisting}
+\end{comprobacion}
+
+\paso{P2}{CIRCE, como propietario · puesto del propietario}{Clave del propietario}
+
+\code{init} crea la clave del propietario en uso, \code{circe}. Nunca sobrescribe una clave: si se
+ejecuta de nuevo, no crea nada.
+
+\begin{lstlisting}
+python tools\infimoadmin\infimoadmin.py init
+python tools\infimoadmin\infimoadmin.py status
+\end{lstlisting}
+
+\begin{comprobacion}
+\code{status} muestra la clave del propietario y la unidad registrada en \pasoref{P1}:
+\begin{lstlisting}[style=salida]
+Tools:                          infimoadmin 0.1.0
+Store:                          C:\Users\<usuario>\.infimo (of an owner)
+Owner:                          circe
+Installation:                   circe-lab
+Device certification authority: d71917fbe67f6481  <puesto>\infimoadmin-0.1.0\tools\infimoadmin\device_ca.pub (of these tools)
+Owner key:                      <fp-propietario>  C:\Users\<usuario>\.infimo\owners\circe\owner.key
+Authorization server key:       missing: 'import server'
+Host key:                       missing: 'import host'
+Collector key:                  none: the installation has no collector
+Devices:                        1
+\end{lstlisting}
+\end{comprobacion}
+
+\paso{P3}{CIRCE y EXXN · puesto del propietario}{Clave pública del propietario a EXXN}
+
+CIRCE exporta $\Kp{own}$ y la envía a EXXN:
+
+\begin{lstlisting}
+python tools\infimoadmin\infimoadmin.py export owner owner.pub
+\end{lstlisting}
+
+\begin{comprobacion}
+\code{export} imprime el fingerprint de la clave que escribe en \code{owner.pub}, el de
+\pasoref{P2}:
+\begin{lstlisting}[style=salida]
+Public key of the owner circe in owner.pub, fingerprint <fp-propietario>
+\end{lstlisting}
+\code{owner.pub} queda en la carpeta
+\texttt{puesto-propietario\textbackslash infimoadmin-0.1.0}, desde la que se envía a EXXN.
+\end{comprobacion}
+
+\paso{P4}{EXXN}{Voucher}
+
+EXXN firma con $\kp{mfr}$ un voucher para el número de serie de la unidad y $\Kp{own}$, con número
+de secuencia~2: el fichero \code{0123485F3BB6240201-2.voucher}. EXXN lo deja en la carpeta
+\code{puesto-propietario/unidad} de la entrega, y CIRCE lo copia a la misma carpeta del puesto.
+
+\paso{P5}{CIRCE, como propietario · puesto del propietario y unidad}{Propiedad y actualización del
+firmware de entrega}
+
+\begin{nota}
+Este paso es propio de esta unidad y no forma parte de la solución. Su firmware de entrega,
+\code{4.0.0-dev.218+ff7771f}, es anterior a la solución que describe este documento: solo acepta
+un paquete de firmware dentro de una sesión, y solo abre sesiones si la unidad está dada de alta
+en el formato propio de ese firmware. Un equipo con el firmware de la solución recibe su voucher con
+\code{infimoadmin.py claim} y se actualiza en servicio (sección~\ref{sec:firmware}).
+\end{nota}
+
+\begin{enumerate}
+  \item \textbf{Conectar} el adaptador del puesto, el de \code{INFIMO_MGMT_LAN_A}
+        (\pasoref{P0}), a cualquiera de los dos puertos de red de la unidad. Alimentar la unidad.
+  \item \textbf{Actualizar la unidad,} con el voucher de \pasoref{P4} y el paquete de firmware de
+        EXXN, los dos en \texttt{..\textbackslash unidad}:
+\begin{lstlisting}[breakatwhitespace=true]
+python tools\infimoadmin\update_unit.py 0123485F3BB6240201 --firmware ..\unidad\infimo-i-fw_v4.0.0-dev.252+a3f646d.fwpkg --document ..\unidad\0123485F3BB6240201-2.voucher --yes
+\end{lstlisting}
+        En una sola ejecución, el script:
+        \begin{enumerate}[label=\alph*)]
+          \item Da la unidad a CIRCE con su voucher, salvo que ya sea suya.
+          \item La da de alta provisionalmente, en el formato de su firmware de entrega, con una
+                asignación firmada con $\kp{own}$, de número~4, para una instalación cuyas claves
+                solo existen en la memoria del script.
+          \item Abre una sesión de esa instalación y le envía el paquete, que la unidad comprueba
+                con la clave de firmware de EXXN antes de guardarlo y reiniciarse con él.
+          \item Comprueba que la unidad ejecuta otro firmware y lee su estado firmado, que muestra
+                a CIRCE como propietario, sin instalación y con la asignación provisional como la
+                última del propietario.
+        \end{enumerate}
+        \Needspace{9\baselineskip}El script informa de cada fase:
+\begin{lstlisting}[style=salida]
+Unit 0123485F3BB6240201 owned by circe
+Unit 0123485F3BB6240201 commissioned provisionally with the assignment 4
+Firmware package 100 %
+The unit runs 4.0.0-dev.252+a3f646d
+Unit 0123485F3BB6240201 updated: owned by circe, without installation, last owner number 4
+Commission it with 'infimoadmin.py commission 0123485F3BB6240201': its assignment takes the number 5
+\end{lstlisting}
+        La última línea es la indicación general de la herramienta. En este procedimiento, el alta
+        se hace en \pasoref{P9} y \pasoref{P11}, con la aplicación de gestión.
+\end{enumerate}
+
+Una ejecución que se detiene a medias puede repetirse: la nueva parte del estado firmado de la unidad
+y usa una asignación provisional nueva si la unidad sigue con su firmware de entrega.
+
+\begin{comprobacion}
+Con el puesto aún conectado, el estado firmado de la unidad muestra a CIRCE como propietario, con
+los números de secuencia del fabricante, 2, y del propietario, 4, y sin instalación. La unidad
+informa de su número de serie en minúsculas:
+\begin{lstlisting}
+python tools\infimoadmin\infimoadmin.py ownership 0123485F3BB6240201
+\end{lstlisting}
+\begin{lstlisting}[style=salida]
+Serial number:          0123485f3bb6240201
+Device key fingerprint: 6cca2391979785c7
+Ownership:              owned
+Owner:                  <fp-propietario>
+Sequence numbers:       manufacturer 2, owner 4
+Host:                   -
+Collector:              -
+Authorization server:   -
+Authenticated:          yes: signed by the device key
+\end{lstlisting}
+\end{comprobacion}
+
+CIRCE desconecta el puesto del propietario de la red IEC~61850.
+
+\section{Servidor, ordenador de gestión y asignación}
+
+\paso{P6}{CIRCE, como administrador de la instalación · puesto del propietario y servidor}{Servidor
+de autorización y usuarios}
+
+\begin{enumerate}
+  \item \textbf{Instalar el servidor de autorización.} Copiar, por cualquier medio, el paquete
+        \code{servidor-autorizacion/infimo-auth-0.1.0.tar.gz} de la entrega al directorio
+        personal del administrador en el servidor, \code{~}. Después, en una terminal del
+        servidor:
+\begin{lstlisting}
+cd ~
+tar xzf infimo-auth-0.1.0.tar.gz
+sudo infimo-auth-0.1.0/install.sh circe-lab
+\end{lstlisting}
+        El instalador se detiene en un ordenador sin TPM~2.0 operativo. Si lo tiene:
+        \begin{enumerate}[label=\alph*)]
+          \item Crea el usuario de sistema \code{infimo-auth}, sin home ni shell.
+          \item Da a la instalación los roles por defecto, \code{viewer}, \code{operator} y
+                \code{engineer} (tabla~\ref{tab:derechos-sesion}).
+          \item Hace que el TPM genere $\kp{srv}$, que nunca sale de él, y escribe su clave
+                pública en \code{/etc/infimo-auth/server.pub}.
+          \item Instala el servicio de systemd, con su sandboxing, y lo arranca.
+        \end{enumerate}
+        Al terminar, el instalador muestra las primeras líneas del log del servicio, que también
+        se ven después en el servidor con el comando de abajo. Hasta \pasoref{P8}, el servidor no
+        tiene la clave de la aplicación y rechaza todo login:
+\begin{lstlisting}[breakatwhitespace=true]
+sudo journalctl -u infimo-auth -n 4 --no-pager -o cat
+\end{lstlisting}
+\begin{lstlisting}[style=salida]
+INFIMO authorization server 0.1.0, installation circe-lab of /etc/infimo-auth/store
+Server key fingerprint <fp-servidor>, in the TPM of this computer (<fabricante>, firmware <version>)
+No public key of the host: the logins are refused until 'infimo-auth-admin import host <host.pub>' imports it in the Linux service, or 'infimoadmin.py import host <host.pub>' in development
+Listening on 0.0.0.0 port 8443, audit log /var/log/infimo-auth/audit.log
+\end{lstlisting}
+        Si el servicio no arranca, el instalador muestra en su lugar las últimas líneas del log,
+        con la causa (anexo~\ref{ch:problemas}).
+  \item \textbf{Llevar la clave pública del servidor al almacén del propietario:}
+        \begin{enumerate}[label=\alph*)]
+          \item En una terminal del servidor, copiarla al fichero \code{~/server.pub}, en el
+                directorio personal del administrador:
+\begin{lstlisting}
+sudo cat /etc/infimo-auth/server.pub > ~/server.pub
+\end{lstlisting}
+          \item Llevar \code{~/server.pub}, por cualquier medio, al puesto del propietario, a
+                la carpeta \texttt{puesto-propietario\textbackslash infimoadmin-0.1.0}.
+          \item En la consola de PowerShell del puesto, abierta en esa carpeta (\pasoref{P0}),
+                importarla:
+\begin{lstlisting}
+python tools\infimoadmin\infimoadmin.py import server server.pub
+\end{lstlisting}
+        \end{enumerate}
+  \item \textbf{Crear los usuarios} en el servidor, como root; cada comando pide la contraseña dos
+        veces:
+\begin{lstlisting}
+sudo infimo-auth-admin user add ingeniero1 --role engineer
+sudo infimo-auth-admin user add operador1 --role operator
+sudo infimo-auth-admin user add supervisor1 --role viewer
+sudo infimo-auth-admin user list
+\end{lstlisting}
+        Los roles por defecto bastan para la evaluación.
+  \item \textbf{Abrir el puerto} TCP~8443 del servidor solo al ordenador de gestión; con ufw, por
+        ejemplo:
+\begin{lstlisting}
+sudo ufw allow from <direccion del ordenador de gestion> to any port 8443 proto tcp
+\end{lstlisting}
+\end{enumerate}
+
+\begin{comprobacion}
+\begin{itemize}
+  \item La línea \code{Server key fingerprint} del log del servicio da el fingerprint de la
+        clave del servidor y dónde está: \code{in the TPM of this computer}. \code{import server},
+        en el puesto del propietario, imprime ese mismo fingerprint:
+\begin{lstlisting}[style=salida]
+Imported: public key of the authorization server of the installation circe-lab in C:\Users\<usuario>\.infimo\installations\circe-lab\server.pub, fingerprint <fp-servidor>
+\end{lstlisting}
+  \item \code{sudo infimo-auth-admin user list}, en el servidor, muestra los tres usuarios, con la
+        fecha de su alta:
+\begin{lstlisting}[style=salida]
+User         Role      Rights                                                          Modified
+ingeniero1   engineer  VIEW READ REPORTING FILEREAD FILEWRITE FILEMNGT CONTROL CONFIG  <fecha>
+operador1    operator  VIEW READ REPORTING CONTROL                                     <fecha>
+supervisor1  viewer    VIEW READ REPORTING                                             <fecha>
+\end{lstlisting}
+  \item \code{sudo infimo-auth-admin role list} muestra los tres roles por defecto, con los
+        derechos de la tabla~\ref{tab:derechos-sesion}:
+\begin{lstlisting}[style=salida]
+Role      Rights
+viewer    VIEW READ REPORTING
+operator  VIEW READ REPORTING CONTROL
+engineer  VIEW READ REPORTING FILEREAD FILEWRITE FILEMNGT CONTROL CONFIG
+\end{lstlisting}
+  \item \code{sudo systemctl status infimo-auth} muestra el servicio activo, en la línea
+        \code{Active: active (running) since <fecha>}.
+\end{itemize}
+\end{comprobacion}
+
+\paso{P7}{CIRCE, como administrador del ordenador de gestión · ordenador de gestión}{Instalación de
+la aplicación de gestión}
+
+\begin{enumerate}
+  \item \textbf{Instalar la aplicación de gestión,} como administrador del ordenador, con el
+        instalador \code{ordenador-gestion/infimo-host-3.0.0.exe} de la entrega. El instalador rechaza un
+        ordenador sin un TPM~2.0 operativo. Si lo tiene, instala la aplicación, el servicio del
+        colector y Npcap. Crea en el TPM la clave de la aplicación y la del colector, escribe sus
+        claves públicas en \code{host.pub} y \code{collector.pub}, en la carpeta de instalación de
+        la aplicación, y muestra sus fingerprints.
+  \item \textbf{En el asistente,} elegir el adaptador de cada LAN y dejar sin marcar
+        \emph{Configurar el servidor de autorización ahora}.
+\end{enumerate}
+
+\begin{comprobacion}
+Al terminar, el instalador muestra los fingerprints de las claves de la aplicación y del colector,
+\code{<fp-aplicacion>} y \code{<fp-colector>}, distintos entre sí, que están en el TPM del
+ordenador.
+\end{comprobacion}
+
+\paso{P8}{CIRCE, como administrador de la instalación · puesto del propietario y servidor}{Claves de
+los clientes en el propietario y en el servidor}
+
+\begin{enumerate}
+  \item \textbf{Llevar los ficheros} \code{host.pub} y \code{collector.pub} de la carpeta de
+        instalación de la aplicación (\pasoref{P7}), por cualquier medio, a la carpeta \texttt{puesto-propietario\textbackslash infimoadmin-0.1.0} del puesto del
+        propietario, y \code{host.pub}, además, al directorio personal del administrador en el
+        servidor, \code{~}.
+  \item \textbf{Importarlas en el almacén del propietario,} en la consola de PowerShell del
+        puesto, abierta en esa carpeta (\pasoref{P0}):
+\begin{lstlisting}
+python tools\infimoadmin\infimoadmin.py import host host.pub
+python tools\infimoadmin\infimoadmin.py import collector collector.pub
+\end{lstlisting}
+  \item \textbf{Importar la de la aplicación en el servidor,} en una terminal del servidor. El
+        servidor no necesita reiniciarse:
+\begin{lstlisting}
+sudo infimo-auth-admin import host ~/host.pub
+\end{lstlisting}
+\end{enumerate}
+
+\begin{comprobacion}
+\begin{itemize}
+  \item Cada \code{import}, en el puesto del propietario, imprime el fingerprint que mostró el
+        instalador en \pasoref{P7}:
+\begin{lstlisting}[style=salida]
+Imported: public key of the host of the installation circe-lab in C:\Users\<usuario>\.infimo\installations\circe-lab\host.pub, fingerprint <fp-aplicacion>
+Imported: public key of the collector of the installation circe-lab in C:\Users\<usuario>\.infimo\installations\circe-lab\collector.pub, fingerprint <fp-colector>
+\end{lstlisting}
+        y \code{import host}, en el servidor, el de la aplicación:
+\begin{lstlisting}[style=salida]
+Imported: public key of the host of the installation circe-lab in /etc/infimo-auth/store/installations/circe-lab/host.pub, fingerprint <fp-aplicacion>
+\end{lstlisting}
+  \item \code{status}, en el puesto del propietario, muestra todas las claves de la instalación,
+        las del servidor y de los clientes como \code{public key only}:
+\begin{lstlisting}[style=salida]
+Tools:                          infimoadmin 0.1.0
+Store:                          C:\Users\<usuario>\.infimo (of an owner)
+Owner:                          circe
+Installation:                   circe-lab
+Device certification authority: d71917fbe67f6481  <puesto>\infimoadmin-0.1.0\tools\infimoadmin\device_ca.pub (of these tools)
+Owner key:                      <fp-propietario>  C:\Users\<usuario>\.infimo\owners\circe\owner.key
+Authorization server key:       <fp-servidor>  C:\Users\<usuario>\.infimo\installations\circe-lab\server.pub (public key only)
+Host key:                       <fp-aplicacion>  C:\Users\<usuario>\.infimo\installations\circe-lab\host.pub (public key only)
+Collector key:                  <fp-colector>  C:\Users\<usuario>\.infimo\installations\circe-lab\collector.pub (public key only)
+Devices:                        1
+\end{lstlisting}
+\end{itemize}
+\end{comprobacion}
+
+\paso{P9}{CIRCE, como propietario · puesto del propietario}{Asignación}
+
+CIRCE firma en el puesto del propietario, sin la unidad, su asignación para la instalación en uso.
+En el primer recorrido, su número de secuencia es el 5, tras la asignación provisional de
+\pasoref{P5}; si se repite la firma, el número y el nombre del fichero son los que imprime la
+herramienta:
+
+\begin{lstlisting}
+python tools\infimoadmin\infimoadmin.py sign assignment 0123485F3BB6240201
+\end{lstlisting}
+\begin{lstlisting}[style=salida]
+Assignment of the device 0123485F3BB6240201 for the installation circe-lab, sequence number 5: 0123485F3BB6240201-5.assignment
+\end{lstlisting}
+
+El fichero queda en la carpeta
+\texttt{puesto-propietario\textbackslash infimoadmin-0.1.0}, desde la que se copia al ordenador de
+gestión por cualquier medio, junto con las claves públicas del propietario y del servidor:
+\code{owner.pub}, de \pasoref{P3}, y \code{server.pub}, de \pasoref{P6}, que están en la misma
+carpeta.
+
+\paso{P10}{CIRCE, como administrador del ordenador de gestión e ingeniero · ordenador de
+gestión}{Configuración y login}
+
+\begin{enumerate}
+  \item \textbf{Abrir la aplicación.} Sin servidor de autorización configurado, abre la ventana
+        \emph{Servidor de autorización}. Rellenar \emph{Dirección IP o nombre} con la del servidor,
+        dejar \emph{Puerto} en \code{8443} y, en \emph{Clave pública del servidor (server.pub)},
+        elegir con \emph{Examinar\ldots} el fichero \code{server.pub} de \pasoref{P9}. Pulsar
+        \emph{Guardar}.
+  \item \textbf{Confirmar la huella del servidor.} La aplicación muestra la huella de la clave
+        pública del servidor de autorización: si es \code{<fp-servidor>}, la de la línea
+        \code{Authorization server key} de \code{status} en el puesto del propietario, pulsar
+        \emph{Sí}. Windows pide las credenciales de un administrador del ordenador. La aplicación
+        responde «Configuración guardada. La aplicación se reinicia para usarla.»: pulsar
+        \emph{Aceptar}.
+  \item \textbf{Iniciar sesión.} Al reiniciarse, la aplicación pide el inicio de sesión: en
+        \emph{Usuario}, \code{ingeniero1}, y en \emph{Contraseña}, la suya; pulsar \emph{Entrar}. Se
+        abre la ventana principal, con el título \emph{Infimo-host — ingeniero1}.
+  \item \textbf{Importar la clave del propietario,} en \emph{Configuración > Importar clave del
+        propietario\ldots}: elegir el fichero \code{owner.pub} de \pasoref{P9} y, si la huella que
+        muestra la aplicación es \code{<fp-propietario>}, la de la línea \code{Owner key} de
+        \code{status}, pulsar \emph{Sí}. Windows pide de nuevo las credenciales de un
+        administrador del ordenador.
+\end{enumerate}
+
+\begin{comprobacion}
+La aplicación responde «Clave del propietario guardada en este ordenador», con la huella
+\code{<fp-propietario>} y el fichero \code{owner.pub} de su carpeta de instalación. El registro de
+auditoría del servidor muestra, como último evento, el \code{login} de \code{ingeniero1}, con el
+fingerprint de la clave de la aplicación. En el servidor, sus últimos eventos se ven con:
+\begin{lstlisting}
+sudo tail -n 5 /var/log/infimo-auth/audit.log
+\end{lstlisting}
+\begin{lstlisting}[style=salida]
+{"time": "<fecha>", "event": "login", "user": "ingeniero1", "host_key": "<fp-aplicacion>"}
+\end{lstlisting}
+\end{comprobacion}
+
+\section{Alta y puesta en servicio}
+
+\paso{P11}{CIRCE, como ingeniero · ordenador de gestión y unidad}{Inventario y alta}
+
+\begin{enumerate}
+  \item \textbf{Conectar} el ordenador de gestión a la unidad, en una de sus dos LAN o en las dos
+        (tabla~\ref{tab:banco}). En la pestaña \emph{Inicio} aparece la tarjeta de la unidad, con su
+        \emph{Nº de serie}, \code{0123485F3BB6240201}, y su \emph{MAC}, \code{78:3D:5B:00:00:50}.
+  \item \textbf{Importar su certificado de dispositivo:} clic derecho en la tarjeta,
+        \emph{Importar certificado de este equipo\ldots}, y elegir el fichero
+        \code{0123485F3BB6240201.cert} de la carpeta \code{ordenador-gestion} de la entrega. La
+        ventana \emph{Certificado de equipo} muestra su número de serie, su modelo,
+        \emph{Interruptor}, y la huella de su clave, \code{6cca2391979785c7}, con la MAC del equipo
+        descubierto en \emph{MAC del equipo}. Si es \code{78:3D:5B:00:00:50}, la de la
+        tabla~\ref{tab:unidad}, pulsar \emph{Importar}.
+  \item \textbf{Dar de alta la unidad:} clic derecho en la tarjeta, \emph{Dar de alta este
+        equipo\ldots}, y elegir el fichero \code{0123485F3BB6240201-5.assignment} de \pasoref{P9}.
+        La aplicación comprueba la asignación con la unidad y pregunta «¿Dar de alta el equipo
+        0123485F3BB6240201 (78:3D:5B:00:00:50) para este ordenador, con la asignación 5?»: pulsar
+        \emph{Sí}. Si falla alguna comprobación, no envía nada e indica cuál.
+\end{enumerate}
+
+\begin{comprobacion}
+Al importar el certificado, la aplicación responde «Equipo 0123485F3BB6240201 (Interruptor) añadido
+al inventario con la MAC 78:3D:5B:00:00:50.». Al terminar el alta, responde «Equipo
+0123485F3BB6240201 dado de alta para este ordenador, con la asignación 5 (números de secuencia:
+fabricante 2, propietario 5). Su sesión se abre de nuevo con las claves de esta instalación.».
+\end{comprobacion}
+
+El alta solo cambia el registro de propiedad: la unidad conserva su CID y sus modos de operación, y
+en la primera puesta en marcha sigue sin CID y en modo aislado.
+
+\paso{P12}{CIRCE, como administrador del ordenador de gestión · ordenador de gestión y unidad}{Colector}
+
+Tras el alta, el colector recoge el registro de auditoría de la unidad en su archivo
+(sección~\ref{sec:colector}).
+
+\begin{comprobacion}
+El archivo del colector guarda, entre los eventos de la unidad, el alta de \pasoref{P11}, con el
+fingerprint del propietario, los de la instalación, el número de secuencia y la MAC del ordenador
+de gestión, y las sesiones del colector, con su cliente, \code{collector}, y sin usuario:
+\begin{lstlisting}[style=salida]
+Device commissioned: owner=<fp-propietario> host=<fp-aplicacion> collector=<fp-colector> server=<fp-servidor> sequence=5 source_mac=<mac-ordenador>
+Management session established: session=0x<sesion> client=collector rights=0x0001 source_mac=<mac-ordenador>
+\end{lstlisting}
+\end{comprobacion}
+
+\paso{P13}{CIRCE, como ingeniero · ordenador de gestión y unidad}{Carga del CID}
+
+\begin{enumerate}
+  \item \textbf{Abrir la unidad:} clic en su tarjeta, en la pestaña \emph{Inicio}. Se abre su
+        pestaña.
+  \item \textbf{Transferir el CID de prueba:} \emph{Operaciones > Transferir CID}, o el primer botón
+        de la barra de acciones, y elegir el fichero \code{CIRCE-EVAL.CID} de la carpeta
+        \code{ordenador-gestion} de la entrega. A la pregunta «¿Desea confirmar la transferencia
+        del fichero \ldots\textbackslash CIRCE-EVAL.CID?», pulsar \emph{Sí}.
+  \item \textbf{Seguir la carga} en la ventana de progreso, que pasa por \emph{Transferencia},
+        \emph{Activación modo aislado}, \emph{Validación CID} y \emph{Recuperando control}. Al
+        terminar, pulsar \emph{Aceptar}.
+\end{enumerate}
+
+\begin{comprobacion}
+La ventana de progreso termina en \emph{Transferencia completada}, con las cuatro fases en
+\emph{Completado}. La tarjeta y la pestaña de la unidad toman su nombre de IED del CID,
+\code{CIRCE-EVAL}. El registro de auditoría de la unidad, en el archivo del colector, guarda la
+sesión de \code{ingeniero1}, con todos los derechos, y el fin de la carga, con su tamaño y su CRC:
+\begin{lstlisting}[style=salida]
+Management session authorized: session=0x<sesion> client=host user="ingeniero1" rights=0x01FB
+Transfer completed: transfer_id=0x<id> size_bytes=<bytes> crc=0x<crc>
+\end{lstlisting}
+\end{comprobacion}

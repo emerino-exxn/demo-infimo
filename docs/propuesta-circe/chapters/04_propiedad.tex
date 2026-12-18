@@ -1,0 +1,164 @@
+\chapter{Propiedad y ciclo de vida}
+\label{ch:propiedad}
+
+La tabla~\ref{tab:fases} recoge las fases del ciclo de vida de un equipo y quién ejecuta cada una en la
+evaluación.
+
+\begin{table}[htbp]
+\centering
+\caption{Fases del ciclo de vida y quién las ejecuta en la evaluación.}
+\label{tab:fases}
+\begin{tabularx}{\textwidth}{@{}L{46mm}L{31mm}Y@{}}
+  \toprule
+  Fase & Quién & Resultado \\
+  \midrule
+  \fase{1}{Claves de EXXN} & \conicono{factory}{EXXN, una vez} & $\Kp{fw}$ y $\Kp{mfr}$, en el firmware\lsep$\Kp{dca}$, en la aplicación y las herramientas \\
+  \fase{2}{Claves del propietario y del servidor} & \conicono{owner}{CIRCE} & $\kp{own}$, con $\Kp{own}$ entregada a EXXN\lsep$\kp{srv}$\lsep roles \\
+  \fase{3}{Ordenador de gestión y usuarios} & \conicono{owner}{CIRCE} & $\kp{host}$ y $\kp{col}$, en el TPM del ordenador de gestión\lsep usuarios en el servidor \\
+  \fase{4}{Fábrica y voucher} & \conicono{factory}{EXXN} & certificado de dispositivo\lsep MAC y calibración\lsep voucher de CIRCE \\
+  \fase{5}{Alta} & \conicono{owner}{CIRCE} & los SHA-256 de $\Kp{host}$ y $\Kp{col}$, y $\Kp{srv}$, en el elemento seguro \\
+  \fase{6}{Puesta en servicio} & \conicono{owner}{CIRCE} & firmware\lsep CID\lsep pruebas \\
+  \fase{7}{Baja y liberación} & \conicono{owner}{CIRCE} & equipo sin instalación, o sin propietario \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Estados de propiedad}
+\label{sec:estados}
+
+El estado de propiedad es lo que guarda el elemento seguro: el propietario del equipo y su
+instalación, es decir, sus clientes y la clave de su servidor. Se conserva tras reinicios,
+actualizaciones de firmware y programación por JTAG, que no modifican el elemento seguro. La
+figura~\ref{fig:estados} muestra los tres estados, de izquierda a derecha según avanza el equipo:
+lo que guarda en cada uno, cómo responde a un \comando{HELLO} y los documentos y comandos que lo
+hacen pasar de uno a otro. Solo un equipo dado de alta admite sesiones, y solo de los clientes de
+su instalación. La baja, la liberación y una asignación que cambie los clientes o el servidor
+cierran todas las sesiones. Si el equipo no puede leer su elemento seguro, informa del estado
+\code{03}, desconocido.
+
+\input{figures/estados}
+
+\section{Documentos de propiedad}
+\label{sec:documentos}
+
+Lo que autoriza cada uno de los tres documentos de propiedad (tabla~\ref{tab:documentos}) es su
+firma, no quién lo envía: no necesitan sesión. Las herramientas los envían en claro, cada uno con su
+comando (tabla~\ref{tab:comandos}), y el equipo los admite también en una sesión, con las mismas
+comprobaciones. No contienen secretos. Cada uno vale para un solo equipo, identificado por su número
+de serie, y una sola vez, gracias a su número de secuencia (sección~\ref{sec:mecanismos}).
+
+\begin{table}[htbp]
+\centering
+\caption[Documentos de propiedad y comprobaciones del equipo.]{Documentos de propiedad y
+comprobaciones del equipo, en su orden. Cada documento termina con su firma, sobre el SHA-256 de
+su label y de los campos anteriores. Un equipo cuyo estado es desconocido, o que no consigue
+escribirlo, responde \rej{STORE}.}
+\label{tab:documentos}
+\begin{tabularx}{\textwidth}{@{}L{25mm}L{40mm}>{\setlength{\parskip}{1.2pt}}Y@{}}
+  \toprule
+  Documento & Firma y contenido & El equipo lo acepta si \\
+  \midrule
+  Todos & &
+    \numcond{1}{tiene el tamaño de su clase; si no, \rej{FORMAT}}
+    \numcond{2}{no ha llegado otro documento en el último segundo, de ningún origen; si no, \rej{BUSY}}
+    \numcond{3}{tiene el formato de su clase; si no, \rej{FORMAT}}
+    \numcond{4}{nombra el número de serie del equipo; si no, \rej{SERIAL}} \\ \addlinespace[3pt]
+  Voucher\newline{\sffamily\scriptsize\color{figmuted}en \comando{CLAIM}} &
+    $\kp{mfr}$\newline formato~\code{01}\lsep número~de~serie\lsep número~de~secuencia\lsep$\Kp{own}$\lsep 151~bytes &
+    \numcond{5}{la firma se verifica con la $\Kp{mfr}$ de su firmware; si no, \rej{SIGNATURE}}
+    \numcond{6}{no tiene propietario, y el número supera el último de EXXN aceptado; si no, \rej{SEQUENCE}}
+    {\color{figmuted}Un equipo de ese propietario responde \rok, y guarda el número si es mayor; uno de otro propietario, \rej{OWNER}\par} \\ \addlinespace[3pt]
+  Asignación\newline{\sffamily\scriptsize\color{figmuted}en \comando{COMMISSION}} &
+    $\kp{own}$\newline formato~\code{02}\lsep número~de~serie\lsep número~de~secuencia\lsep$\Kp{own}$\lsep SHA-256~de~$\Kp{host}$\lsep SHA-256~de~$\Kp{col}$, o ceros sin colector\lsep$\Kp{srv}$\lsep 279~bytes &
+    \numcond{5}{el SHA-256 de $\Kp{host}$ no es todo ceros; si no, \rej{FORMAT}, con el motivo \code{no_host}}
+    \numcond{6}{los de la aplicación y del colector son distintos; si no, \rej{FORMAT}, con el motivo \code{same_client}}
+    \numcond{7}{tiene propietario, y $\Kp{own}$ es su clave; si no, \rej{OWNER}}
+    \numcond{8}{la firma se verifica con $\Kp{own}$; si no, \rej{SIGNATURE}}
+    \numcond{9}{el número supera el último aceptado de un propietario; si no, \rej{SEQUENCE}}
+    {\color{figmuted}La asignación vigente, enviada otra vez, recibe \rok\par} \\ \addlinespace[3pt]
+  Liberación\newline{\sffamily\scriptsize\color{figmuted}en \comando{RELEASE}} &
+    $\kp{own}$\newline formato~\code{01}\lsep número~de~serie\lsep número~de~secuencia\lsep$\Kp{own}$\lsep 151~bytes &
+    {\color{figmuted}La última liberación que el equipo aplicó, enviada otra vez, recibe \rok{} antes de estas comprobaciones\par}
+    \numcond{5}{tiene propietario, y $\Kp{own}$ es su clave; si no, \rej{OWNER}}
+    \numcond{6}{la firma se verifica con $\Kp{own}$; si no, \rej{SIGNATURE}}
+    \numcond{7}{el número supera el último aceptado de un propietario; si no, \rej{SEQUENCE}} \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+El ritmo de un documento por segundo (comprobación~2) se debe a que cualquiera en el enlace puede
+enviar documentos, y cada uno cuesta una verificación al elemento seguro. El retraso que eso permite
+es un límite de la red IEC~61850 (sección~\ref{sec:alcance}). Las comprobaciones 5 y~6
+de la asignación se hacen antes de verificar la firma, y ningún rechazo escribe nada.
+
+Un documento puede firmarse sin el equipo y enviarse después desde cualquier ordenador que llegue a
+él: el equipo no distingue uno firmado en el momento de uno preparado de antemano. Así recibe CIRCE su voucher,
+que EXXN prepara sin la unidad, y así prepara CIRCE sus asignaciones en el puesto del propietario,
+que no necesita estar en la red IEC~61850.
+
+\section{Mecanismos de la propiedad}
+\label{sec:mecanismos}
+
+\textbf{Números de secuencia.} Cada documento lleva uno. El equipo guarda dos contadores, que se
+conservan al cambiar de propietario: el último número aceptado de EXXN, para los vouchers, y el
+último de un propietario, para las asignaciones y las liberaciones. Un documento solo surte efecto
+si su número es mayor que el de su contador, que toma entonces ese valor. El documento vigente,
+enviado otra vez, recibe \rok{} sin repetir su efecto. Quien firma registra cada número antes de firmar y nunca
+lo repite, de modo que un documento retenido en tránsito no puede ocupar el lugar de otro
+posterior. La tabla~\ref{tab:numeros} muestra la evolución de los contadores de la unidad de
+CIRCE.
+
+\begin{table}[htbp]
+\centering
+\caption{Números de secuencia de la unidad de CIRCE, documento a documento.}
+\label{tab:numeros}
+\begin{tabularx}{\textwidth}{@{}YL{18mm}L{16mm}L{40mm}@{}}
+  \toprule
+  Documento & Lo firma & Número & Contadores después \\
+  \midrule
+  \textcolor{figmuted}{Entrega a CIRCE} & --- & --- & EXXN 1 · propietario 3 \\
+  Voucher de CIRCE & EXXN & 2 & EXXN 2 · propietario 3 \\
+  Asignación provisional, para actualizar el firmware de entrega & CIRCE & 4 & EXXN 2 · propietario 4 \\
+  Primera asignación de CIRCE & CIRCE & 5 & EXXN 2 · propietario 5 \\
+  Liberación, al terminar la evaluación & CIRCE & 6 & EXXN 2 · propietario 6 \\
+  Voucher de un propietario posterior & EXXN & 3 & EXXN 3 · propietario 6 \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Estado firmado.} El equipo firma su estado de propiedad sobre un challenge de la aplicación
+de gestión, como mucho una vez por segundo y si su elemento seguro da la firma. Si no, lo envía sin
+firma y la aplicación vuelve a preguntar. Las herramientas solo se basan en el estado firmado, o
+sellado en una sesión, para firmar o enviar cada documento, y con él confirman su efecto: una respuesta en claro sin firma no
+confirma nada, porque cualquiera en el enlace podría falsificarla.
+
+\section{El alta, la baja y la liberación, paso a paso}
+\label{sec:recorrido}
+
+La figura~\ref{fig:alta} sigue el alta de la unidad de CIRCE. La aplicación de gestión lee el
+estado firmado del equipo, sobre un challenge suyo, $c$, y comprueba la firma, el número de serie y
+que su propietario es CIRCE (pasos 1 y~2). Envía la asignación 5 con \comando{COMMISSION}, en
+claro. El equipo la comprueba (tabla~\ref{tab:documentos}), guarda los SHA-256 de $\Kp{host}$ y
+$\Kp{col}$ junto con $\Kp{srv}$, y responde \rok{} (pasos 3 y~4). Por último, la aplicación abre
+una sesión con su clave, que el equipo ya admite, y confirma el alta con el estado sellado en ella
+(pasos 5 y~6).
+
+En la figura, cada trama muestra su cuerpo (sección~\ref{sec:protocolo}), sin la longitud de los
+datos: sus campos, con su valor en hexadecimal y su nombre debajo. Una llave agrupa los campos de
+un documento firmado, y el cuerpo de una trama sellada va del candado al tag, como lo leen los
+extremos: en la red viaja cifrado. Los pictogramas sustituyen a los bytes que no aportan
+información: \wserial{} número de
+serie, \wkey{} clave pública, \wsign{} firma, \wdigest{} hash, \wrandom{} challenge y \wzero{}
+ceros.
+
+\input{figures/alta}
+
+La figura~\ref{fig:baja} sigue el estado de cada parte cuando el equipo deja el servicio. La baja,
+con \comando{DECOMMISSION} sellado en una sesión de la aplicación de gestión, borra la instalación
+y conserva el propietario. La liberación la firma el propietario, llega al ordenador de gestión en
+un fichero y viaja en \comando{RELEASE}, en claro: el equipo borra su propietario y su contador de
+propietario pasa a 6.
+Solo un voucher posterior de EXXN, el 3, da el equipo a otro propietario. El firmware, la MAC y el
+CID se conservan, y los números de secuencia nunca vuelven atrás.
+
+\input{figures/baja}

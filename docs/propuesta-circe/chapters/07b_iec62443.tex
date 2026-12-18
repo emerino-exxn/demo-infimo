@@ -1,0 +1,90 @@
+\chapter{Requisitos de IEC~62443-4-2}
+\label{ch:iec62443}
+
+Este capítulo relaciona la solución con los requisitos base de IEC~62443-4-2 [R2] que se aplican a un
+dispositivo embebido: los comunes (CR) y los de ese tipo de componente (EDR), salvo CR~2.2, el
+control del uso inalámbrico, ya que INFIMO no tiene interfaces inalámbricas. Cada estado se refiere
+al requisito base, sin sus requirement enhancements, y no afirma ningún nivel de seguridad (SL). El
+capítulo no es una evaluación de conformidad. La solución comprende la unidad, el servidor de autorización, la aplicación de gestión, el colector y las
+herramientas del propietario, y cada fila indica quién cubre el requisito cuando no es la unidad.
+Los estados parten del alcance de la sección~\ref{sec:alcance}: el acceso físico solo cuenta en
+EDR~2.13, EDR~3.11 y EDR~3.14, y GOOSE, en CR~3.1 y CR~4.1.
+
+La figura~\ref{fig:iec62443} muestra el estado de cada requisito, y la tabla~\ref{tab:iec62443}, cómo lo
+cubre la solución y la sección que lo describe.
+
+\input{figures/iec62443}
+
+{\setlength{\tabcolsep}{4pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{34mm}>{\raggedright\arraybackslash}p{22mm}>{\raggedright\arraybackslash}p{\dimexpr\textwidth-34mm-22mm-13mm-6\tabcolsep\relax}>{\raggedright\arraybackslash}p{13mm}@{}}
+\caption[Requisitos de IEC~62443-4-2 y su estado.]{Requisitos de IEC~62443-4-2, su estado en la
+solución, cómo los cubre y dónde se describe.}\label{tab:iec62443}\\
+\toprule
+Requisito & Estado & Cómo lo cubre la solución & Sección \\
+\midrule\endfirsthead
+\caption[]{Requisitos de IEC~62443-4-2 (continuación).}\\
+\toprule
+Requisito & Estado & Cómo lo cubre la solución & Sección \\
+\midrule\endhead
+\bottomrule\endfoot
+  \multicolumn{4}{@{}l}{\textbf{FR~1 Identificación y autenticación}}\\*
+  \req{CR~1.1} Human user identification and authentication & \coveredtag & Las personas hacen login en el servidor de autorización, con usuario y contraseña, desde la aplicación de gestión; el servidor firma su usuario y sus derechos para cada sesión, y el equipo no guarda cuentas & \ref{sec:login}, \ref{sec:autorizacion} \\
+  \req{CR~1.2} Software process and device identification and authentication & \coveredtag & Handshake SIGMA de autenticación mutua: el equipo prueba que tiene $\kp{dev}$, que certifica EXXN, y los clientes, sus claves, que la asignación fija por su SHA-256. La aplicación y el servidor se autentican entre sí por $\Kp{host}$ y $\Kp{srv}$ & \ref{sec:handshake}, \ref{sec:confianza-servidor} \\
+  \req{CR~1.3} Account management & \partlytag & El administrador de la instalación añade usuarios en el servidor, cambia su rol o su contraseña y los borra. Falta poder deshabilitar una cuenta y volver a habilitarla sin borrarla & \ref{sec:usuarios-roles} \\
+  \req{CR~1.4} Identifier management & \coveredtag & Cada usuario, por su nombre y con su rol, en el servidor; cada cliente, por su clave, en la asignación; cada equipo, por su número de serie y su certificado & \ref{sec:usuarios-roles}, \ref{sec:clientes} \\
+  \req{CR~1.5} Authenticator management & \partlytag & Las claves privadas de los equipos, del servidor y de los clientes nacen en un ATECC608C o un TPM y no salen de él; las contraseñas se guardan como PBKDF2-HMAC-SHA256 con salt. $\kp{own}$ está en un fichero sin contraseña del almacén del propietario, cuya custodia le corresponde & \ref{ch:confianza} \\
+  \req{CR~1.7} Strength of password-based authentication & \nottag & El servidor solo rechaza una contraseña vacía: no aplica una política de longitud ni de clases de caracteres & \ref{sec:usuarios-roles} \\
+  \req{CR~1.8} Public key infrastructure certificates & \partlytag & EXXN certifica en fábrica la clave de cada equipo con $\kp{dca}$, tras comprobar que el equipo la posee, y los clientes comprueban el certificado; el certificado TLS del servidor lo avala $\kp{srv}$. Faltan la caducidad y la revocación de los certificados & \ref{sec:identidad}, \ref{sec:confianza-servidor} \\
+  \req{CR~1.9} Strength of public key-based authentication & \partlytag & Firmas ECDSA P-256, con las claves privadas en hardware; el equipo comprueba la clave de cada cliente por su SHA-256, y los clientes, la del equipo por su certificado. Falta comprobar la revocación (CR~1.8) & \ref{sec:handshake} \\
+  \req{CR~1.10} Authenticator feedback & \coveredtag & La aplicación no muestra la contraseña al escribirla, y el servidor da la misma respuesta, en el mismo tiempo, a un usuario inexistente y a una contraseña errónea & \ref{sec:login} \\
+  \req{CR~1.11} Unsuccessful login attempts & \partlytag & Tras una contraseña errónea, el servidor no admite otro intento de la aplicación durante 10~s, y registra cada intento. Falta que el número de intentos y el periodo sean configurables & \ref{sec:login} \\
+  \req{CR~1.12} System use notification & \nottag & La aplicación no muestra un aviso de uso del sistema antes del login & --- \\
+  \req{CR~1.14} Strength of symmetric key-based authentication & \coveredtag & Los records se autentican con AES-128-GCM, con claves de una sesión y un sentido, derivadas con HKDF-SHA256 de un ECDH efímero autenticado & \ref{sec:handshake}, \ref{sec:records} \\
+  \addlinespace[4pt]\multicolumn{4}{@{}l}{\textbf{FR~2 Control de uso}}\\*
+  \req{CR~2.1} Authorization enforcement & \coveredtag & El equipo concede a cada sesión de la aplicación los derechos IEC~62351-8 que el servidor firma para su usuario, y comprueba el de cada operación; el colector solo tiene \derecho{VIEW} & \ref{sec:autorizacion} \\
+  \req{EDR~2.4} Mobile code & \coveredtag & El equipo solo ejecuta su firmware, que solo instala firmado por EXXN (EDR~3.2) & \ref{sec:firmware} \\
+  \req{CR~2.5} Session lock & \partlytag & La aplicación no tiene bloqueo propio: el bloqueo de pantalla del sistema operativo del ordenador de gestión conserva el login. Falta que el desbloqueo exija el usuario del servidor, y no solo la cuenta del sistema operativo & --- \\
+  \req{CR~2.6} Remote session termination & \coveredtag & El equipo cierra una sesión tras 60~s sin peticiones, un plazo fijo; la aplicación cierra las suyas con el logout de la persona o al cerrarse & \ref{sec:sesiones}, \ref{sec:autorizacion-sesion} \\
+  \req{CR~2.7} Concurrent session control & \partlytag & Una sesión por cliente y equipo, en 4 slots. Falta que el límite sea configurable & \ref{sec:sesiones} \\
+  \req{CR~2.8} Auditable events & \coveredtag & Los eventos de la tabla~\ref{tab:que-registra}, con la sesión, el cliente y el usuario cuando los hay; el resultado de las demás operaciones no es un evento de auditoría. El servidor registra los logins y las autorizaciones & \ref{sec:auditoria}, \ref{sec:auditoria-servidor} \\
+  \req{CR~2.9} Audit storage capacity & \coveredtag & Al menos 2\,295 registros en la flash, o 5\,610 de longitud típica; los nuevos sustituyen a los más antiguos. El servidor conserva el fichero en curso y los 24 mensuales anteriores & \ref{sec:auditoria}, \ref{sec:auditoria-servidor} \\
+  \req{CR~2.10} Response to audit processing failures & \coveredtag & Los fallos del registro no detienen el equipo; los eventos que no se guardan se cuentan & \ref{sec:auditoria} \\
+  \req{CR~2.11} Timestamps & \partlytag & En el equipo, número de arranque y tiempo desde el arranque; en el servidor, la hora local con su diferencia con UTC. Falta, y está prevista, la hora de calendario en el equipo & \ref{sec:auditoria}, \ref{sec:auditoria-servidor} \\
+  \req{CR~2.12} Non-repudiation & \partlytag & La auditoría del equipo nombra, en cada operación que registra, el usuario que el servidor firmó para la sesión, y la del servidor, cada autorización. Faltan la hora de calendario y el sello de los registros del equipo (CR~2.11 y CR~3.9) & \ref{sec:auditoria}, \ref{sec:auditoria-servidor} \\
+  \req{EDR~2.13} Use of physical diagnostic and test interfaces & \plannedtag & La consola UART, que muestra el estado y cambia el nivel de log sin autenticación, y el JTAG exigen acceso físico. Está prevista una versión de producción del firmware sin consola & \ref{sec:alcance} \\
+  \addlinespace[4pt]\multicolumn{4}{@{}l}{\textbf{FR~3 Integridad del sistema}}\\*
+  \req{CR~3.1} Communication integrity & \coveredtag & Records AES-128-GCM; handshakes, documentos y estados de propiedad firmados; TLS~1.3 con el servidor. Los clientes toman una respuesta en claro sin firma como indicio. GOOSE, en claro, queda fuera de alcance & \ref{ch:canal}, \ref{sec:alcance} \\
+  \req{EDR~3.2} Protection from malicious code & \coveredtag & El equipo solo instala paquetes firmados con $\kp{fw}$ y de su modelo, cuya firma verifica en el elemento seguro antes de escribir nada & \ref{sec:firmware} \\
+  \req{CR~3.3} Security functionality verification & \partlytag & Las funciones de seguridad se verifican por la constancia que dejan en la auditoría del equipo, en sus diagnósticos y en la auditoría del servidor. Falta que el equipo las compruebe por sí mismo: su autotest solo comprueba su interfaz de campo & \ref{sec:auditoria} \\
+  \req{CR~3.4} Software and information integrity & \partlytag & El equipo verifica el firmware antes de escribirlo, y valida el CID antes de guardarlo y por su CRC en cada arranque. Falta, y está previsto, comprobar el CID con SHA-256 y la imagen al arrancar (EDR~3.14) & \ref{sec:firmware} \\
+  \req{CR~3.5} Input validation & \coveredtag & El equipo comprueba el tamaño y el formato de cada trama, documento y autorización antes de usarlos, y valida el CID antes de guardarlo & \ref{sec:protocolo}, \ref{sec:documentos} \\
+  \req{CR~3.6} Deterministic output & \coveredtag & La lógica programable del Zynq, que no toma parte en la gestión, lleva la protección y las salidas; un ataque a la gestión no las alcanza (CR~7.1). Mientras el equipo arranca, o si no llega a cargar el firmware, el hardware lo mantiene en modo aislado: sus relés de aislamiento, normalmente abiertos, cortan los circuitos de operación hacia la aparamenta. Un watchdog reinicia el equipo si el firmware se cuelga. Con el firmware cargado, el equipo vuelve al estado guardado en la flash; si falta o está dañado, queda en servicio y aislado & \ref{sec:alcance} \\
+  \req{CR~3.7} Error handling & \coveredtag & Las respuestas llevan un código de resultado de un byte, sin información interna; el detalle de cada rechazo va a los logs, que solo recibe el colector & \ref{sec:protocolo} \\
+  \req{CR~3.8} Session integrity & \coveredtag & El equipo fija el identificador de cada sesión en el handshake y responde \rej{UNKNOWN} a uno que no conoce; cada record lleva su número de secuencia, con anti-replay, y una autorización solo vale en la sesión de su $h_T$ & \ref{sec:records}, \ref{sec:autorizacion} \\
+  \req{CR~3.9} Protection of audit information & \partlytag & El registro solo lo lee el colector, por su clave y por el canal seguro, y ninguna operación lo modifica ni lo borra. Falta, y está prevista, su protección frente a las modificaciones deliberadas de quien escriba la flash: su CRC solo detecta registros dañados & \ref{sec:auditoria} \\
+  \req{EDR~3.10} Support for updates & \coveredtag & Actualización por la red, con paquetes firmados (EDR~3.2) y \derecho{FILEWRITE}; el equipo admite cualquier versión firmada para su modelo & \ref{sec:firmware} \\
+  \req{EDR~3.11} Physical tamper resistance and detection & \outtag & El equipo no detecta la manipulación física & \ref{sec:alcance} \\
+  \req{EDR~3.12} Provisioning product supplier roots of trust & \coveredtag & $\Kp{fw}$ y $\Kp{mfr}$ van compiladas en el firmware firmado; $\kp{dev}$ nace en el ATECC608C, y EXXN la certifica en fábrica con $\kp{dca}$, cuya pública llevan los clientes & \ref{ch:confianza}, \ref{sec:identidad} \\
+  \req{EDR~3.13} Provisioning asset owner roots of trust & \coveredtag & El voucher de EXXN guarda en el elemento seguro el SHA-256 de $\Kp{own}$, y cada asignación del propietario, el SHA-256 de la clave de cada cliente y $\Kp{srv}$ entera; el propietario los cambia con otra asignación y los borra con la liberación & \ref{sec:documentos} \\
+  \req{EDR~3.14} Integrity of the boot process & \plannedtag & El arranque no verifica la imagen; el arranque seguro del Zynq, con el hash de su clave en los eFuses, está previsto & \ref{sec:alcance} \\
+  \addlinespace[4pt]\multicolumn{4}{@{}l}{\textbf{FR~4 Confidencialidad de los datos}}\\*
+  \req{CR~4.1} Information confidentiality & \coveredtag & Los records van cifrados, y la conexión con el servidor, con TLS~1.3; ninguna trama en claro lleva un secreto. GOOSE, en claro, queda fuera de alcance & \ref{sec:protocolo}, \ref{sec:alcance} \\
+  \req{CR~4.2} Information persistence & \partlytag & La baja borra la instalación; la liberación, el propietario, y el borrado con \derecho{FILEMNGT}, el CID. El registro de auditoría se conserva siempre, y el borrado completo del equipo está previsto & \ref{sec:recorrido}, \ref{sec:auditoria} \\
+  \req{CR~4.3} Use of cryptography & \coveredtag & Una sola suite: ECDH y ECDSA P-256, SHA-256, HKDF-SHA256 y AES-128-GCM; las operaciones asimétricas del equipo, en su ATECC608C, y las firmas del servidor y de los clientes, en un TPM & \ref{sec:suite} \\
+  \addlinespace[4pt]\multicolumn{4}{@{}l}{\textbf{FR~5 Flujo de datos restringido}}\\*
+  \req{CR~5.1} Network segmentation & \coveredtag & El equipo no tiene pila IP y solo atiende su protocolo de gestión, en la red IEC~61850; el servidor está en la red de gestión y nunca habla con los equipos. La segmentación de las redes es de la instalación & \ref{ch:arquitectura} \\
+  \addlinespace[4pt]\multicolumn{4}{@{}l}{\textbf{FR~6 Respuesta a eventos}}\\*
+  \req{CR~6.1} Audit log accessibility & \coveredtag & El colector lee el registro, por su clave, y lo entrega a su archivo y, si lo hay, al SIEM; las sesiones de la aplicación de gestión no lo leen & \ref{sec:auditoria} \\
+  \req{CR~6.2} Continuous monitoring & \coveredtag & El colector, un servicio del ordenador de gestión, recoge la auditoría de cada equipo y la entrega a su archivo y, si lo hay, al SIEM, con aviso de los registros perdidos, y recibe en vivo sus logs & \ref{sec:auditoria} \\
+  \addlinespace[4pt]\multicolumn{4}{@{}l}{\textbf{FR~7 Disponibilidad de recursos}}\\*
+  \req{CR~7.1} Denial of service protection & \coveredtag & Bajo una inundación de tramas de gestión, la protección, GOOSE y las sesiones establecidas siguen; los handshakes nuevos, los documentos y los estados firmados pueden retrasarse. Sin servidor, la función del equipo no cambia. Pendiente de medir en placa & \ref{sec:alcance}, \ref{ch:servidor} \\
+  \req{CR~7.2} Resource management & \partlytag & El equipo acota sus recursos: 4 slots, un handshake de los clientes y un documento por segundo, y los créditos de escritura de la auditoría. Falta en el servidor un límite de conexiones simultáneas, previsto & \ref{sec:sesiones}, \ref{sec:auditoria} \\
+  \req{CR~7.3} Control system backup & \partlytag & La aplicación lee el CID con \derecho{FILEREAD}, el colector archiva la auditoría, y los usuarios y roles del servidor se pueden copiar. $\kp{srv}$ no tiene copia: no sale del TPM del servidor, y su custodia es responsabilidad del propietario & \ref{sec:clave-servidor} \\
+  \req{CR~7.4} Control system recovery and reconstitution & \partlytag & El elemento seguro conserva el propietario y la instalación, el equipo carga su CID en cada arranque, y systemd vuelve a arrancar el servidor. Falta una imagen de respaldo para arrancar tras una actualización interrumpida, prevista & \ref{sec:estados}, \ref{sec:clave-servidor} \\
+  \req{CR~7.6} Network and security configuration settings & \coveredtag & La configuración de seguridad del equipo (su propietario, sus clientes y $\Kp{srv}$) se lee en su estado firmado; la de red, en su CID & \ref{sec:mecanismos} \\
+  \req{CR~7.7} Least functionality & \partlytag & El equipo no tiene pila IP, solo atiende su protocolo de gestión y comprueba el derecho de cada operación que lo exige. Faltan una versión de producción sin consola y la revisión de las operaciones de prueba, previstas & \ref{sec:trafico}, \ref{sec:autorizacion} \\
+  \req{CR~7.8} Control system component inventory & \coveredtag & El descubrimiento da el modelo, el número de serie y las versiones de firmware y hardware de cada equipo; la aplicación lleva el inventario, con sus certificados & \ref{sec:protocolo}, \ref{sec:identidad} \\
+\end{longtable}}
+{\footnotesize\raggedright \coveredtag{} la solución cumple el requisito base; \partlytag{} lo cumple
+en parte, y la fila dice lo que falta; \plannedtag{} no lo cumple, y está previsto; \nottag{} no lo cumple, ni está previsto; \outtag{} no
+lo cumple, y queda fuera de alcance (sección~\ref{sec:alcance}).\par}

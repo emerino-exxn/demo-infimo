@@ -1,0 +1,118 @@
+\chapter{Auditoría e integridad del firmware}
+\label{ch:auditoria-firmware}
+
+\section{Registro de auditoría}
+\label{sec:auditoria}
+
+El equipo registra sus eventos de auditoría sea cual sea el nivel de log, con la sesión, el cliente
+y el usuario cuando los hay: los publica a las sesiones del colector y los guarda en un ring buffer
+de la flash, que ninguna operación modifica ni borra. La mayoría de los rechazos de tramas que
+cualquiera en la red puede enviar no identifican a nadie: son diagnósticos, que se publican a esas
+mismas sesiones según el nivel de log, pero no se guardan. Dos clases de rechazos sí se guardan,
+aunque las tramas que los provocan no exigen ninguna clave (tabla~\ref{tab:que-registra}):
+
+\begin{itemize}
+  \item los \comando{HELLO} de otras claves: como mucho uno por segundo, con su MAC de origen, y un
+        registro con el número de los demás de ese segundo;
+  \item los handshakes que fallan: cualquiera puede empezar uno con la clave pública de un
+        cliente, que viaja en claro, y no confirmarlo.
+\end{itemize}
+
+Los logs son exclusivos del colector, que se identifica por su clave: una sesión de la aplicación de gestión no los recibe ni
+lee el registro de la flash.
+
+\begin{table}[htbp]
+\centering
+\caption{Qué guarda el equipo y qué solo publica.}
+\label{tab:que-registra}
+\begin{tabularx}{\textwidth}{@{}>{\setlength{\parskip}{1.5pt}}Y>{\setlength{\parskip}{1.5pt}}Y@{}}
+  \toprule
+  Eventos de auditoría: se publican y se guardan & Diagnósticos: solo se publican \\
+  \midrule
+  \cond{las sesiones establecidas, autorizadas y cerradas, y los handshakes que fallan}
+  \cond{la aceptación de cada operación que lee el CID o modifica el equipo}
+  \cond{los cambios de propiedad, de MAC y de calibración}
+  \cond{el fin de cada transferencia de un fichero al equipo, y el resultado de una actualización de firmware}
+  \cond{cada arranque del equipo}
+  \cond{los rechazos de una sesión establecida, y los \comando{HELLO} de otras claves} &
+  \cond{los records de una sesión desconocida, repetidos o con un tag que no se verifica}
+  \cond{los handshakes mal formados, y los \comando{HELLO} por encima del ritmo de handshakes}
+  \cond{las peticiones mal formadas de una sesión establecida}
+  \cond{los documentos de propiedad rechazados, y los fallos al guardarlos}
+  \cond{el resultado de las demás operaciones, como el fin de una lectura del CID} \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+De cada transferencia de un fichero al equipo, del firmware o del CID, el registro guarda su fin:
+\code{Transfer completed}, o \code{Transfer aborted} con su motivo (\code{restarted} si un
+\comando{START} nuevo la sustituye). De una lectura del CID guarda su aceptación, no su fin. De una actualización de firmware, además, su resultado:
+\code{Firmware rejected}, \code{Firmware write failed} o \code{Firmware write completed}.
+
+El registro de un rechazo en una sesión establecida identifica la sesión, su cliente y su usuario, o
+\code{user=none} antes de la autorización y en las sesiones del colector. Cada sesión tiene un
+presupuesto de rechazos, para que ningún cliente inunde el registro: los cuatro primeros se
+registran en detalle, y la sesión recupera uno por segundo; los demás se cuentan por motivo y se resumen, como mucho
+una vez por segundo. En caso de saturación pueden perderse registros. Cada evento lleva un
+número de secuencia, el número de arranque y el tiempo desde el arranque: el equipo no tiene hora
+de calendario.
+
+\Needspace{8\baselineskip}
+Para limitar el desgaste de la flash, la escritura funciona con créditos:
+
+\begin{itemize}
+  \item hay hasta 200, completos tras cada arranque, y se recupera uno cada 2~s;
+  \item cada registro gasta uno, también los de resumen;
+  \item un evento sin crédito no se guarda, pero se cuenta, y un registro de resumen da el número
+        de los no guardados en cuanto hay crédito para él, aunque una carga continua puede
+        retrasarlo hasta que cede.
+\end{itemize}
+
+Por ejemplo, de 300 eventos seguidos justo tras un arranque, el registro guarda los 200 primeros y
+cuenta los otros 100; si no llegan más, a los 2~s un registro de resumen da ese número.
+
+Los créditos son comunes a todos los registros, de cualquier origen. Quien tenga un puerto en la red
+IEC~61850 puede gastarlos con los eventos que no exigen clave: los eventos siguientes,
+también los de las sesiones reales, solo se cuentan, y los registros nuevos sustituyen a los más
+antiguos del ring buffer. Es un límite de la red IEC~61850, que es cerrada (sección~\ref{sec:alcance}).
+De esos eventos quedan la publicación en vivo a las sesiones del colector, que no gasta créditos,
+y los registros de resumen con su número.
+
+Cada registro lleva un CRC, que detecta los registros dañados, pero no las modificaciones deliberadas de quien
+pueda escribir la flash.
+
+El \emph{colector} de la instalación es un servicio del ordenador de gestión, con su propia clave y
+sin usuario. Lee el ring buffer de cada equipo desde el primer registro que no ha recogido, sin
+depender del servidor de autorización, y lo entrega a su archivo y, por syslog sobre TLS, al SIEM.
+
+La figura~\ref{fig:auditoria} muestra los dos caminos de los eventos. Arriba, el equipo escribe cada evento de auditoría en el ring
+buffer, según sus créditos de escritura, y el colector lo lee en una sesión sellada. Abajo, el
+equipo publica en vivo a las sesiones del colector cada línea de log, tanto de los eventos de
+auditoría como de los diagnósticos, y no guarda ningún diagnóstico. Un registro que el ring buffer sustituye antes de
+que el colector lo lea se pierde, y el colector informa de ello.
+
+El registro no se borra nunca: ni con la baja, ni con la liberación, ni con el voucher de otro
+propietario. El colector de la instalación siguiente lo lee entero, así que en la evaluación CIRCE
+lee también los eventos de fábrica de EXXN, y el siguiente propietario, los de CIRCE. Es el rastro
+de la unidad, y nadie, ni siquiera su propietario, puede borrarlo. Si eso es relevante, los usuarios
+del servidor de autorización se nombran con identificadores, no con nombres de personas.
+
+\input{figures/auditoria}
+
+El capítulo~\ref{ch:iec62443} relaciona el registro con los requisitos de auditoría de
+IEC~62443-4-2 [R2].
+
+\section{Integridad del firmware}
+\label{sec:firmware}
+
+El paquete de firmware lleva la imagen y su modelo, firmados por EXXN con $\kp{fw}$. La
+actualización exige \derecho{FILEWRITE}, que solo pueden tener las sesiones de la aplicación de
+gestión. Antes de escribir nada, el equipo verifica la firma en el elemento seguro, con la
+$\Kp{fw}$ de su firmware, y comprueba el modelo. La
+actualización conserva el propietario, el alta y el CID. El registro de auditoría guarda el resultado de cada
+actualización (sección~\ref{sec:auditoria}).
+
+El equipo admite cualquier paquete firmado para su modelo, sea cual sea su versión: no rechaza una
+anterior a la que ejecuta. Impedir la instalación de una versión anterior corresponde a quien tiene
+\derecho{FILEWRITE}, y cada actualización queda en el registro de auditoría, con la versión que
+arranca después.

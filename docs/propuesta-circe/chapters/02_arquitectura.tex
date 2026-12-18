@@ -1,0 +1,207 @@
+\chapter{Arquitectura del sistema}
+\label{ch:arquitectura}
+
+\section{Elementos}
+
+\input{figures/sistema}
+
+\begin{itemize}
+  \item \textbf{INFIMO}: el equipo. Su Zynq-7010 ejecuta la protección, las entradas y salidas, la
+        red PRP/HSR, GOOSE, la gestión y la ciberseguridad. Su elemento seguro, un ATECC608C, guarda
+        la clave privada del dispositivo, que no deja leer, y el estado de propiedad. Además, hace
+        las firmas, las verificaciones y el ECDH.
+  \item \textbf{Red IEC~61850}: LAN~A y LAN~B, con PRP o HSR, común a GOOSE y a la gestión. Es una
+        LAN de la subestación, sin acceso a Internet ni a nada fuera de ella.
+  \item \textbf{Ordenador de gestión}: el ordenador fijo de la subestación, con los dos clientes de
+        la instalación (tabla~\ref{tab:terminos}).
+  \item \textbf{Aplicación de gestión}: el cliente con el que las personas gestionan los equipos.
+  \item \textbf{Colector} del registro de auditoría: un servicio del ordenador de gestión, con su
+        propia clave, que recoge los logs y el registro de auditoría de cada equipo y los entrega
+        a su archivo y, si lo hay, al SIEM.
+  \item \textbf{Red de gestión} del propietario: une las subestaciones con el servidor de
+        autorización, que es central, está fuera de ellas y sirve a todas sus instalaciones. En
+        ella están también el SIEM y el puesto del propietario.
+\end{itemize}
+
+El ordenador de gestión tiene una interfaz en cada red (figura~\ref{fig:sistema}). Por la red
+IEC~61850, la aplicación y el colector llegan a los equipos; por la de gestión, la aplicación llega
+al servidor de autorización, y el colector, al SIEM, si lo hay. El equipo y el servidor están cada uno en una
+sola de las dos redes y nunca hablan entre sí.
+
+\section{Tráfico y su protección}
+\label{sec:trafico}
+
+El equipo comparte la red IEC~61850 con el resto de la subestación. La tabla~\ref{tab:trafico} recoge
+la protección de cada tráfico y dónde se describe.
+
+\begin{table}[htbp]
+\centering
+\caption{Tráfico de red y su protección.}
+\label{tab:trafico}
+\begin{tabularx}{\textwidth}{@{}L{29mm}L{54mm}L{36mm}Y@{}}
+  \toprule
+  Extremos & Tráfico & Protección & Se describe en \\
+  \midrule
+  \multirow{2}{=}{\extremos{unit=iedgray}{IED}{unit}{INFIMO}} & GOOSE & \protclear & --- \\
+   & Supervisión de PRP o HSR & \protclear & --- \\
+  \midrule
+  \multirow{5}{=}{\extremos{computer}{aplicación o colector}{unit}{INFIMO}} & Descubrimiento & \protclear & Tabla~\ref{tab:comandos} \\
+   & Handshake de una sesión & \protclear{} \protsigned & Sección~\ref{sec:handshake} \\
+   & Estado de propiedad & \protclear, \protsigned{} o \protsealed & Sección~\ref{sec:mecanismos} \\
+   & Documentos de propiedad & \protsigned & Sección~\ref{sec:documentos} \\
+   & Resto de la gestión & \protsealed & Capítulo~\ref{ch:canal} \\
+  \midrule
+  \extremos{computer}{aplicación}{server}{servidor} & Login y autorizaciones & \prottls & Capítulo~\ref{ch:servidor} \\
+  \bottomrule
+\end{tabularx}
+\par\smallskip
+{\footnotesize\raggedright \protclear{} sin protección criptográfica; \protsigned{} legible, pero
+autenticado por una firma; \protsealed{} cifrado y autenticado en una sesión; \prottls{} HTTPS.\par}
+\end{table}
+
+El equipo no tiene pila IP: en la red solo atiende el protocolo de gestión. La consola UART, accesible
+por un puente USB-UART de la placa, y el JTAG exigen acceso físico y quedan fuera del alcance de la
+solución (sección~\ref{sec:alcance}). La MAC y la calibración se fijan en fábrica por el canal seguro.
+
+\section{Protocolo de gestión}
+\label{sec:protocolo}
+
+El protocolo de gestión es propio y va directamente sobre Ethernet, en tramas IEEE~802.3 cuyo
+campo de tipo lleva la longitud de la trama de gestión: lo que venga detrás, como el padding de
+Ethernet o el trailer de PRP, no forma parte de ella. Las peticiones van a la MAC del equipo, y
+cada respuesta, a la MAC que envió su petición. Solo el descubrimiento usa multicast: su petición
+puede ir a todos los equipos, y sus respuestas, a todos los ordenadores que lo escuchan.
+
+La gestión de una unidad dada de alta va en sesiones con los dos clientes de su instalación, la
+aplicación de gestión y el colector (capítulo~\ref{ch:canal}). El handshake de cada sesión
+autentica a las dos partes y acuerda las claves que cifran y autentican cada trama posterior,
+llamada record. En una sesión de la aplicación, los derechos que el servidor de autorización firma
+para su usuario fijan lo que puede hacer. Una sesión del colector, que no tiene usuario, solo ve el
+equipo y recibe sus logs.
+
+Toda trama de gestión tiene la misma estructura (figura~\ref{fig:trama}):
+
+\begin{itemize}
+  \item \textbf{Versión} del protocolo, \code{0x03}. El equipo ignora las de otra versión: no hay
+        negociación.
+  \item \textbf{Tipo}: \code{0x00}, en claro; \code{0x01}, petición o respuesta selladas;
+        \code{0x02}, publicación sellada: la telemetría, a las sesiones de la aplicación cuyo
+        usuario tiene \derecho{REPORTING}, y los logs, a las del colector.
+  \item \textbf{Sesión} y \textbf{secuencia}: el identificador que el equipo fija en el handshake y
+        el número del record en su sentido (sección~\ref{sec:records}); cero en una trama en claro.
+  \item \textbf{Cuerpo}: el opcode (tabla~\ref{tab:operaciones}); el comando, en las operaciones
+        que tienen varios; la longitud de los datos y los datos. Las respuestas de sesión y de
+        propiedad llevan un resultado de un byte: \code{0x00}, \rok{}, o un error con nombre,
+        como \rej{CLIENT} o \rej{SEQUENCE}.
+  \item \textbf{Tag}, solo en una trama sellada: autentica la cabecera de gestión y el cuerpo, que
+        va cifrado.
+\end{itemize}
+
+\input{figures/trama}
+
+Quien capture el tráfico ve:
+
+\begin{itemize}
+  \item De una trama sellada, las direcciones MAC, la longitud, la cabecera de gestión y el tag,
+        pero no el cuerpo, que va cifrado.
+  \item Una trama en claro, entera. Solo la admiten los comandos del descubrimiento, la sesión y la
+        propiedad (tabla~\ref{tab:comandos}), y ninguna de ellas lleva secretos, aunque el
+        descubrimiento muestra la identificación del equipo y los nombres de su CID.
+\end{itemize}
+
+Fuera de esa tabla, el equipo solo responde en claro a un record de una sesión que no conoce, con
+\rej{UNKNOWN}, y descarta cualquier otra trama en claro.
+
+\begin{table}[!htbp]
+\centering
+\caption{Comandos del descubrimiento, la sesión y la propiedad, y lo que lleva cada uno.}
+\label{tab:comandos}
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}L{12mm}L{34mm}L{14mm}L{20mm}R@{}}
+  \toprule
+  Opcode & Comando & Viaja & Petición & Respuesta \\
+  \midrule
+  \code{0x0A} & \cmdcod{}{Descubrimiento} & \protclear & valor fijo &
+    \rlinea{\rlab{equipo}}{modelo\lsep número~de~serie}
+    \rlinea{\rlab{versiones}}{firmware\lsep hardware}
+    \rlinea{\rlab{con CID}}{nombres de IED, subestación y posición} \\
+  \midrule
+  \opcodegrupo{0x13}{sesión} & \cmdcod{0x01}{\comando{HELLO}} & \protclear & suite\lsep$\Ep{cli}$\lsep$\Kp{cli}$ &
+    \rokno{$s$\lsep$\Ep{dev}$\lsep$\Kp{dev}$\lsep$\sg{dev}$}{\rerr{FORMAT,SUITE,UNCOMMISSIONED,CLIENT,INTERNAL}} \\ \addlinespace[1.5pt]
+  & \cmdcod{0x02}{\comando{CONFIRM}} & \protsealed & $\sg{cli}$ & \rokno{tiempo de inactividad}{\rerr{AUTH}} \\ \addlinespace[1.5pt]
+  & \cmdcod{0x03}{\comando{KEEPALIVE}} & \protsealed & --- & \rokno{}{} \\ \addlinespace[1.5pt]
+  & \cmdcod{0x04}{\comando{CLOSE}} & \protsealed & --- & \rokno{}{} \\ \addlinespace[1.5pt]
+  & \cmdcod{0x05}{\comando{AUTHORIZE}} & \protsealed & autorización (sección~\ref{sec:autorizacion}) &
+    \rokno{derechos concedidos}{\rerr{FORMAT,AUTH,CONFLICT,FORBIDDEN}} \\
+  \midrule
+  \opcodegrupo{0x15}{propiedad} & \cmdcod{0x01}{\comando{STATUS}} & \protclear{} o \protsealed & challenge opcional, de 32~bytes &
+    \rlinea{\rlab{estado}}{{\footnotesize\renewcommand{\arraystretch}{1}\begin{tabular}[t]{@{}l@{\hspace{2.5mm}}l@{}}
+      \code{00} sin propietario & \code{02} dado de alta \\ \code{01} con propietario & \code{03} desconocido
+    \end{tabular}}}
+    \rlinea{\rlab{equipo}}{número~de~serie\lsep$\Kp{dev}$}
+    \rlinea{\rlab{propiedad}}{SHA-256~de~$\Kp{own}$\lsep números~de~secuencia}
+    \rlinea{\rlab{instalación}}{SHA-256~de~$\Kp{host}$ y~de~$\Kp{col}$\lsep$\Kp{srv}$}
+    \rlinea{\rlab{firma}}{$\sg{dev}$ sobre el challenge y lo anterior, si se pidió y el equipo la da} \\ \addlinespace[1.5pt]
+  & \cmdcod{0x02}{\comando{COMMISSION}} & \protclear{} o \protsealed & asignación (tabla~\ref{tab:documentos}) &
+    \rokno{}{\rerr{FORMAT,SERIAL,SIGNATURE,OWNER,SEQUENCE,STORE,BUSY}} \\ \addlinespace[1.5pt]
+  & \cmdcod{0x03}{\comando{DECOMMISSION}} & \protsealed & --- & \rokno{}{\rerr{STORE}} \\ \addlinespace[1.5pt]
+  & \cmdcod{0x04}{\comando{CLAIM}} & \protclear{} o \protsealed & voucher & \rokno{}{{\color{figmuted}los de \comando{COMMISSION}}} \\ \addlinespace[1.5pt]
+  & \cmdcod{0x05}{\comando{RELEASE}} & \protclear{} o \protsealed & liberación & \rokno{}{{\color{figmuted}los de \comando{COMMISSION}}} \\
+  \bottomrule
+\end{tabularx}
+\par\smallskip
+{\footnotesize\raggedright Las respuestas en claro no van autenticadas, salvo la aceptación del \comando{HELLO} y el
+estado que $\kp{dev}$ firma sobre un challenge. El equipo firma un estado por segundo como mucho, y
+lo envía sin firma si su elemento seguro no la da: pedir un challenge no garantiza una firma, y un estado sin
+firma no autentica nada. \rej{AUTH}, el rechazo de un \comando{CONFIRM}, viaja en claro.\par}
+\end{table}
+
+\section{Supuestos y alcance}
+\label{sec:alcance}
+
+\textbf{Adversario considerado:} cualquiera con un puerto en la red IEC~61850 y sin ninguna clave de
+la solución: ve el tráfico, envía cualquier trama con cualquier MAC de origen, y repite, retiene o
+altera las de otros. En la red de gestión, también quien se interpone entre el ordenador de gestión y
+el servidor de autorización.
+
+\noindent\textbf{En qué se confía, y por qué:}
+
+\begin{itemize}
+  \item \textbf{El ordenador de gestión, mientras hay un login en él:} las sesiones de la aplicación tienen los
+        derechos del usuario, y quien lo controle entonces actúa como esa persona. Sin login, sus
+        sesiones solo tienen \derecho{VIEW}, como siempre las del colector
+        (sección~\ref{sec:clientes}).
+  \item \textbf{El servidor de autorización y quien tiene root en él:} puede firmar cualquier derecho
+        para las sesiones de la aplicación de gestión, y su TPM firma para quien controle el servidor
+        (sección~\ref{sec:clave-servidor}).
+  \item \textbf{El puesto del propietario:} guarda $\kp{own}$, que decide en qué instalación, con
+        qué clientes y con qué servidor sirve cada equipo (sección~\ref{sec:documentos}).
+  \item \textbf{EXXN:} con $\kp{fw}$, $\kp{mfr}$ y $\kp{dca}$ firma el firmware de los equipos, da
+        cada equipo a su propietario y certifica la clave de cada uno (tabla~\ref{tab:claves}).
+\end{itemize}
+
+\noindent\textbf{Fuera de alcance, o pendiente:}
+
+\begin{itemize}
+  \item \textbf{El acceso físico al equipo,} por la consola UART o el JTAG
+        (sección~\ref{sec:trafico}). La consola permite ver el estado del equipo y cambiar su nivel
+        de log sin autenticación. El arranque no verifica la imagen: un firmware programado por JTAG
+        se ejecuta sin comprobar su firma, aunque $\kp{dev}$ sigue sin salir del elemento seguro.
+  \item \textbf{La denegación desde la red IEC~61850.} Sin clave, un emisor en el enlace puede
+        retrasar los handshakes nuevos de los clientes, si usa la clave pública de uno de ellos, que
+        viaja en claro en cada \comando{HELLO} (sección~\ref{sec:sesiones}); los documentos de
+        propiedad y los estados firmados, uno por segundo cada uno (secciones~\ref{sec:documentos}
+        y~\ref{sec:mecanismos}); y la escritura del registro de auditoría, cuyos créditos gasta
+        (sección~\ref{sec:auditoria}). No afecta a las sesiones establecidas, a la protección ni a
+        GOOSE.
+        Queda constancia de ella en los diagnósticos \code{rate} de los handshakes y en los eventos
+        \code{handshake_timeout}. Es un límite aceptado de una LAN cerrada.
+  \item \textbf{GOOSE,} que viaja sin protección criptográfica (tabla~\ref{tab:trafico}): la
+        solución protege la gestión del equipo y su firmware.
+  \item \textbf{La versión del firmware:} el equipo admite cualquier paquete firmado para su
+        modelo, también de una versión anterior (sección~\ref{sec:firmware}).
+  \item \textbf{Pendiente:} el mecanismo para gestionar los equipos sin el servidor de autorización
+        y cómo sirve el servidor a varias instalaciones (capítulo~\ref{ch:servidor}).
+  \item \textbf{La custodia de las claves del propietario y de la instalación,} que es
+        responsabilidad del propietario (capítulo~\ref{ch:confianza}).
+\end{itemize}

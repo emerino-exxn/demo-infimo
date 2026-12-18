@@ -1,0 +1,9 @@
+# PDF que se generan a partir de los md del repositorio
+/pdfs/
+
+# Ficheros auxiliares de LaTeX de la propuesta para CIRCE; los PDF enviados se guardan con la documentación del proyecto, no en Git
+/docs/propuesta-circe/build/*.aux
+/docs/propuesta-circe/build/*.fdb_latexmk
+/docs/propuesta-circe/build/*.fls
+/docs/propuesta-circe/build/*.log
+/docs/propuesta-circe/build/*.toc

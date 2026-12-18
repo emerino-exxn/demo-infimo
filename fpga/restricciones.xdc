@@ -1,1 +1,0 @@
-# Restricciones de ejemplo

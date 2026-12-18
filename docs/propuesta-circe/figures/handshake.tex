@@ -1,0 +1,67 @@
+\begin{figure}[htbp]
+\centering
+% Lo que hace INFIMO desde <y>, a la derecha de su línea de vida <x>: en su firmware, en su ATECC608C,
+% en su recuadro, y otra vez en su firmware: \hsdevcheck{<x>}{<y>}{<firmware>}{<ATECC608C>}{<firmware>}
+\newcommand{\hsdevcheck}[5]{%
+  \node[hslines,inner sep=0pt] (hsb) at (#1+.45,#2-.2) {\hsacts{diagramteal!85!black}{#3}};
+  \node[hsatecc] (hsa) at ([xshift=-1.1mm,yshift=-2.4mm]hsb.south west) {\hsacts{diagramochre!85!black}{#4}};
+  \node[font=\sffamily\tiny\bfseries,text=diagramochre!85!black,fill=white,inner xsep=.7mm,inner ysep=.2mm,
+    anchor=west] at ([xshift=1.6mm]hsa.north west) {ATECC608C};
+  \node[hslines,inner sep=0pt] (hsf) at ([xshift=1.1mm,yshift=-1.5mm]hsa.south west)
+    {\hsacts{diagramteal!85!black}{#5}};
+  \begin{scope}[on background layer]
+    \node[fit=(hsb)(hsa)(hsf),inner sep=1.6mm,draw=diagramteal!75,fill=white,line width=.6pt,
+      rounded corners=1.2mm] {};
+  \end{scope}}
+\begin{tikzpicture}
+\def\S{1.6}
+\def\H{6.6}
+\def\D{10.25}
+\hsparties{\S}{\H}{\D}
+\begin{scope}[on background layer]
+  \foreach \x in {\S,\H} \draw[seqlife] (\x,-1.62)--(\x,-17.6);
+  \draw[seqlife] (\D,-1.72)--(\D,-17.6);
+\end{scope}
+% 1. Handshake
+\seqstep{-1.95}{0}{15.95}{1}{Handshake}
+\hsmsg{-3.15}{\H}{\D}{\comando{HELLO}}{suite, $\Ep{cli}$ y $\Kp{cli}$}
+\hsdevcheck{\D}{-3.35}{%
+  \hsa{comprueba}{el SHA-256 de $\Kp{cli}$}}{%
+  \hsa{genera}{$\ep{dev}$ y $\Ep{dev}$}
+  \hsa{acuerda}{$\secret{Z}$ con $\Ep{cli}$, por ECDH}
+  \hsa{firma}{$\sg{dev}$ sobre $h_T$}}{%
+  \hsa{deriva}{las claves de sesión, de $\secret{Z}$ y $h_T$}}
+\hsno{\D}{-3.74}{CLIENT}
+\hsmsg{-6.4}{\D}{\H}{Respuesta}{$s$, $\Ep{dev}$, $\Kp{dev}$ y $\sg{dev}$}
+\node[hsbox=diagramblue!75,anchor=north east] at (\H-.18,-6.47) {\hsacts{diagramblue}{%
+  \hsa{comprueba}{$\Kp{dev}$, la de su certificado}
+  \hsa{comprueba}{$\sg{dev}$ con $\Kp{dev}$}
+  \hsa{acuerda}{$\secret{Z}$ con $\Ep{dev}$}
+  \hsa{deriva}{$h_T$ y las mismas claves}
+  \hsa{firma}{$\sg{cli}$ sobre $h_T$ y $\sg{dev}$}}};
+\hsmsg[seqsealedline]{-8.7}{\H}{\D}{\sealedmark~\comando{CONFIRM}}{$\sg{cli}$}
+\hsdev{\D}{-8.75}{\hsa{comprueba}{$\sg{cli}$ con $\Kp{cli}$}}{}
+\hsno{\D}{-9.29}{AUTH}
+\hsmsg[seqsealedline]{-10.55}{\D}{\H}{\sealedmark~\rok}{sesión establecida: \derecho{VIEW}}
+% 2. Autorización del usuario
+\seqstep{-11.0}{0}{15.95}{2}{Autorización del usuario, solo en la aplicación de gestión}
+\hsmsg[serverflow]{-12.3}{\H}{\S}{/authorize}{$H$, $A$ y el token del login}
+\node[hsbox=diagramserver!80,anchor=north west] at (\S+.18,-12.37) {\hsacts{diagramserver}{%
+  \hsa{comprueba}{$\Kp{cli}$ de $H$: $\Kp{host}$}
+  \hsa{calcula}{$h_T$, de $H$ y $A$}
+  \hsa{firma}{$\sg{srv}$: usuario, derechos y $h_T$}}};
+\hsno{\S}{-12.67}{403}
+\hsmsg[serverflow]{-14.5}{\S}{\H}{autorización}{usuario, derechos y $\sg{srv}$}
+\node[hsbox=diagramblue!75,anchor=north east] at (\H-.18,-14.57)
+  {\hsacts{diagramblue}{\hsa{comprueba}{$\sg{srv}$ con $\Kp{srv}$, y su usuario}}};
+\hsmsg[seqsealedline]{-15.4}{\H}{\D}{\sealedmark~\comando{AUTHORIZE}}{la autorización}
+\hsdev{\D}{-15.45}{\hsa{comprueba}{$\sg{srv}$ con $\Kp{srv}$, para su $h_T$}}{}
+\hsno{\D}{-15.99}{AUTH}
+\hsmsg[seqsealedline]{-17.4}{\D}{\H}{\sealedmark~\rok}{derechos concedidos}
+\hslegend{-18.15}
+\end{tikzpicture}
+\caption[Handshake de una sesión y autorización de su usuario.]{Handshake de una sesión y
+autorización de su usuario. Los valores en magenta son secretos y no viajan por la red. Una sesión
+del colector se queda con \derecho{VIEW}, sin el paso~2.}
+\label{fig:handshake}
+\end{figure}

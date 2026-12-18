@@ -1,0 +1,168 @@
+\chapter{Comportamiento de seguridad esperado}
+\label{ch:comportamiento}
+
+Este capítulo es la especificación frente a la que se evalúa la solución: describe, para cada
+propiedad de seguridad de los capítulos~\ref{ch:arquitectura} a~\ref{ch:auditoria-firmware}, qué
+hacen la unidad, el servidor de autorización y los clientes, y dónde queda constancia.
+Las referencias a IEC~62443-4-2 [R2] señalan el requisito con el que se relaciona cada propiedad;
+el capítulo~\ref{ch:iec62443} da el estado de cada requisito en la solución. La
+sección~\ref{sec:alcance} indica lo que queda fuera de la evaluación. Las propiedades del canal y del servidor que no dejan constancia propia
+(la MAC de origen de un record, el nonce de un solo uso del login, el token que no sirve en otro
+ordenador y la separación de las firmas por labels) no tienen fila aquí: las especifican los
+capítulos~\ref{ch:confianza} a~\ref{ch:servidor}.
+
+\begin{nota}
+Dos operaciones cambian la unidad de forma duradera. Una baja se deshace con una asignación nueva
+del propietario (\pasoref{P9} y \pasoref{P11}), sin EXXN. Una liberación deja la unidad sin
+propietario, y solo un voucher nuevo de EXXN se la devuelve. Los números de secuencia nunca vuelven
+atrás.
+\end{nota}
+
+\section{Dónde se observa}
+\label{sec:observacion}
+
+\begin{itemize}
+  \item \textbf{El registro de auditoría de la unidad}, con sus eventos persistentes
+        (tabla~\ref{tab:que-registra}), que el colector lee de forma continua y guarda en su
+        archivo y, si se le da un SIEM, en él (sección~\ref{sec:colector}).
+  \item \textbf{Los diagnósticos de la unidad}: los rechazos y resultados que el registro no
+        guarda (tabla~\ref{tab:que-registra}). La unidad los publica a las sesiones del colector,
+        sin guardarlos; por eso no se observan mientras la unidad no admite sesiones, es decir,
+        antes del alta o tras una baja o una liberación. Los diagnósticos son de nivel \lvl{WARNING} o
+        \lvl{INFO}, y el nivel de log por defecto, \lvl{INFO}, los publica todos. Los eventos de
+        auditoría se publican con cualquier nivel.
+  \item \textbf{El estado de propiedad firmado} por la unidad, que la aplicación lee y muestra.
+  \item \textbf{El registro de auditoría del servidor}, en \code{/var/log/infimo-auth/audit.log}
+        (sección~\ref{sec:auditoria-servidor}).
+  \item \textbf{Wireshark}, con el dissector del protocolo, \code{infimo.lua}, que muestra cada
+        trama campo a campo: el descubrimiento, el estado de propiedad firmado, los documentos de
+        propiedad y sus resultados, el handshake y la parte visible de los records sellados, que no
+        descifra. Se captura en el propio ordenador de gestión, o con port mirroring o un TAP entre él y
+        la unidad (sección~\ref{sec:banco}). El dissector se instala en el ordenador que captura,
+        desde la raíz de la carpeta de la entrega (tabla~\ref{tab:entrega}):
+\begin{lstlisting}
+powershell -ExecutionPolicy Bypass -File wireshark\install.ps1
+\end{lstlisting}
+\end{itemize}
+
+\subsection{El colector}
+\label{sec:colector}
+
+El colector es un servicio del ordenador de gestión que se instala con la aplicación
+(\pasoref{P7}) y usa la clave del colector, en el TPM del ordenador. Mantiene una sesión con cada
+equipo y, cada 5~s, lee su registro de auditoría desde el primer registro que no ha recogido
+(figura~\ref{fig:auditoria}). Guarda cada registro en su archivo y, si se le da un SIEM, se lo
+envía por syslog sobre TLS. Solo pasa al siguiente cuando lo ha guardado y, con un SIEM, enviado
+sin que el transporte detecte un error. Ese envío no confirma que el SIEM lo conserve: el archivo
+local queda como copia. Informa además de los registros que el ring buffer sustituyó antes de que
+los recogiera.
+
+No tiene usuario ni habla con el servidor de autorización: sigue recogiendo aunque este no esté
+disponible. El fallo de un equipo, de un SIEM o de una clave se informa una vez, con
+\code{Collection failed}, y la recogida se reintenta, con una espera que se duplica hasta un
+máximo de 60~s, hasta que se informa \code{Collection restored}; mientras tanto, los registros
+esperan en la flash del equipo. Se ejecuta una sola instancia por instalación: dos firmarían con la misma clave, y cada una cerraría las sesiones de la
+otra.
+
+Su archivo guarda un fichero por equipo, con un objeto JSON por registro, y otro con los eventos
+del propio colector.
+
+\section{Comportamiento por propiedad}
+\label{sec:propiedades}
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{36mm}>{\raggedright\arraybackslash\setlength{\parskip}{1.5pt}}p{\dimexpr\textwidth-36mm-18mm-4\tabcolsep\relax}>{\raggedright\arraybackslash}p{18mm}@{}}
+\caption[Comportamiento de seguridad esperado.]{Comportamiento de seguridad esperado, dónde queda
+constancia y el requisito de IEC~\mbox{62443-4-2} con el que se relaciona.}\label{tab:comportamiento}\\
+\toprule
+Propiedad & Comportamiento y constancia & Requisito \\
+\midrule\endfirsthead
+\caption[]{Comportamiento de seguridad esperado (continuación).}\\
+\toprule
+Propiedad & Comportamiento y constancia & Requisito \\
+\midrule\endhead
+\bottomrule\endfoot
+  \multicolumn{3}{@{}l}{\textbf{Identificación y autenticación}}\\*
+  Autenticación de los clientes & La unidad solo establece sesiones con un cliente cuya clave nombra su asignación, por su SHA-256, y que firma con ella el \comando{CONFIRM}. A otra clave responde \rej{CLIENT}, en claro, como mucho una vez por segundo. A un \comando{CONFIRM} que no firma esa clave responde \rej{AUTH}, también en claro (tabla~\ref{tab:rechazos-hello}).
+    \auditoria{\code{Management handshake rejected}, con \code{client} y la MAC de origen}
+    \auditoria{\code{Management handshake failed}, con \code{client_signature}} & \req{CR~1.2} \\
+  Handshakes sin confirmar & Un handshake que no se confirma en 5~s se descarta. Un handshake pendiente nunca ocupa el slot de una sesión establecida.
+    \auditoria{\code{Management handshake failed}, con \code{handshake_timeout} y el cliente}
+    \auditoria{\code{Management handshake failed}, con \code{replaced}, si otro \comando{HELLO} ocupa su slot por ser el pendiente más antiguo y no haber slots libres} & \req{CR~1.2} \\
+  Reconocimiento de la unidad & La aplicación solo abre sesiones y envía documentos o comandos a las unidades de su inventario, y solo si presentan la clave de su certificado de dispositivo. No hay TOFU (\emph{trust on first use}).
+    \sinconstancia{con Wireshark: a una unidad que responde con otra clave, la aplicación no le envía \comando{CONFIRM}} & \req{CR~1.2} \\
+  Login de las personas & El servidor solo admite logins de la aplicación de gestión de la instalación, firmados con la clave que registró su administrador, y comprueba la contraseña. Tras una contraseña errónea, rechaza al instante cualquier otro intento desde esa aplicación durante 10~s; un usuario inexistente recibe el mismo rechazo, con el mismo tiempo de respuesta.
+    \enservidor{\code{login refused}, con \code{wrong user or password} o \code{too early}} & \req{CR~1.10} \req{CR~1.11} \\
+  Autenticación del servidor & La aplicación solo envía la contraseña a un servidor que firma con $\kp{srv}$ su certificado TLS de esa conexión.
+    \sinconstancia{en el servidor al que se conecta la aplicación: si no presenta esa firma, tras \code{/hello} no recibe ninguna petición} & \req{CR~4.1} \\
+  Clave del servidor & La genera el TPM~2.0 del servidor, que firma con ella y no la deja exportar; el servidor no arranca sin ella. El log del servicio la muestra \code{in the TPM of this computer}, y el almacén del servidor guarda únicamente \code{server.tpm}, que solo ese TPM puede cargar & \req{CR~1.9} \\
+  \addlinespace[4pt]\multicolumn{3}{@{}l}{\textbf{Usuarios}}\\*
+  Fin de un login & Lo que termina un login y lo que pasa con las sesiones que autorizó se describen en la sección~\ref{sec:autorizacion-sesion}. La unidad no limita la duración de una sesión autorizada.
+    \enservidor{\code{logout}, al cerrarlo la aplicación, y \code{login ended}, por un cambio del usuario o de la clave de la aplicación} & \req{CR~1.3} \\
+  Cambio de persona & El login de otra persona en la aplicación termina el de la anterior (sección~\ref{sec:autorizacion-sesion}); las sesiones de la nueva solo tienen sus derechos.
+    \auditoria{\code{Management session closed}, de las sesiones de la anterior, y \code{Management session authorized}, con el usuario nuevo} & \req{CR~2.1} \\
+  \addlinespace[4pt]\multicolumn{3}{@{}l}{\textbf{Autorización}}\\*
+  Sesión sin autorización & Solo \derecho{VIEW}: cualquier otra petición recibe \rej{FORBIDDEN}, con su opcode.
+    \auditoria{\code{Management request refused}, con \code{forbidden}} & \req{CR~2.1} \\
+  Derechos de una sesión de la aplicación & Los del rol del usuario, tal como los firma el servidor (tabla~\ref{tab:derechos-sesion}).
+    \auditoria{\code{Management session authorized}, con el usuario y los derechos}
+    \enservidor{\code{authorization}, con los derechos y $h_T$} & \req{CR~2.1} \\
+  Sesiones del colector & Solo \derecho{VIEW}; su \comando{AUTHORIZE} recibe \rej{FORBIDDEN}, y nada cambia.
+    \auditoria{\code{Management request refused}, con \code{forbidden} y \code{user=none}} & \req{CR~2.1} \\
+  Logs y registro de auditoría & Solo los recibe y lee el colector, por su clave. Una sesión de la aplicación no recibe logs, y su petición de lectura del registro (\code{0x14}) recibe \rej{FORBIDDEN}, aunque tenga todos los derechos.
+    \auditoria{\code{Management request refused}, con \code{forbidden} y el opcode \code{0x14}} & \req{CR~2.1} \req{CR~6.1} \\
+  Telemetría & Solo la reciben las sesiones de la aplicación cuyo usuario tiene \derecho{REPORTING}.
+    \sinconstancia{con Wireshark: la unidad no envía publicaciones selladas (tipo \code{0x02}) a una sesión de la aplicación sin \derecho{REPORTING}} & \req{CR~2.1} \\
+  Autorizaciones & La unidad solo acepta una autorización firmada con $\kp{srv}$ para el $h_T$ de su sesión, y una sola por sesión; responde como indica la tabla~\ref{tab:authorize}.
+    \auditoria{\code{Management request refused}, con \code{authorization_format}, \code{authorization_signature} o \code{authorization_conflict}} & \req{CR~2.1} \req{CR~3.8} \\
+  Baja & Exige \derecho{CONFIG}; sin él, \rej{FORBIDDEN}, y nada cambia & \req{CR~2.1} \\
+  \addlinespace[4pt]\multicolumn{3}{@{}l}{\textbf{Integridad y confidencialidad de la gestión}}\\*
+  Confidencialidad & En claro solo viajan el descubrimiento, el estado de propiedad, los documentos de propiedad, el handshake y las respuestas \rej{AUTH} y \rej{UNKNOWN}; el resto va sellado con AES-128-GCM, con una clave por sentido y sesión.
+    \enwireshark{el dissector muestra enteras solo esas tramas; de las demás, la cabecera de gestión y el tag} & \req{CR~4.1} \req{CR~4.3} \\
+  Anti-replay & La unidad descarta un record cuyo número de secuencia no supera el último aceptado de su sesión, y la sesión sigue (sección~\ref{sec:records}).
+    \diagnostico{\code{Sealed record rejected}, con \code{replay}} & \req{CR~3.1} \req{CR~3.8} \\
+  Integridad de los records & La unidad descarta un record cuyo tag no se verifica, y la sesión sigue.
+    \diagnostico{\code{Sealed record rejected}, con \code{authentication}} & \req{CR~3.1} \\
+  Límite de records & Cada sentido de una sesión sella como mucho $2^{24}$ records con su clave, y reserva los 16 últimos para las respuestas en curso. Al llegar a la reserva, la unidad cierra la sesión entre peticiones, y el cliente la renueva antes de llegar a ella, con claves nuevas (tabla~\ref{tab:limites-sesion}).
+    \auditoria{\code{Management session closed}, con \code{record_limit}} & \req{CR~3.1} \\
+  Inactividad & La unidad cierra una sesión tras 60~s sin peticiones.
+    \auditoria{\code{Management session closed}, con \code{idle_timeout}} & \req{CR~2.6} \\
+  \addlinespace[4pt]\multicolumn{3}{@{}l}{\textbf{Disponibilidad}}\\*
+  Slots de sesión & Cuatro slots, para las sesiones establecidas y los handshakes pendientes, y una sesión por cliente (tabla~\ref{tab:limites-sesion}). Un \comando{HELLO} de un cliente siempre encuentra un slot, libre o del handshake pendiente más antiguo; una sesión nueva de un cliente cierra la anterior.
+    \auditoria{\code{Management session closed}, con \code{new_session}} & \req{CR~7.1} \\
+  Rate limiting de los handshakes & Como mucho, un handshake de los clientes por segundo: los \comando{HELLO} que llegan antes, salvo la repetición de uno pendiente, no reciben respuesta y se cuentan. Los de otras claves no consumen ese turno. Las sesiones establecidas siguen atendidas.
+    \diagnostico{\code{Management handshake rejected}, con \code{rate} y su número} & \req{CR~7.1} \\
+  Rate limiting de los documentos & La unidad comprueba un documento firmado por segundo, de cualquier origen, y responde \rej{BUSY} a los demás.
+    \enwireshark{la respuesta \rej{BUSY}, en claro; la unidad no la registra} & \req{CR~7.1} \\
+  Emisor en la red IEC~61850 & Un emisor sin clave puede retrasar los handshakes nuevos, los documentos de propiedad y los estados firmados, y gastar los créditos del registro de auditoría; no toca las sesiones establecidas, la protección ni GOOSE. Es un límite de la red cerrada (sección~\ref{sec:alcance}).
+    \diagnostico{\code{Management handshake rejected}, con \code{rate} y su número}
+    \auditoria{\code{Management handshake failed}, con \code{handshake_timeout}} & \req{CR~7.1} \\
+  Servidor de autorización no disponible & Sin el servidor, o sin el enlace de la red de gestión con él, las sesiones nuevas solo tienen \derecho{VIEW}, y las autorizadas conservan sus derechos mientras siguen activas; la protección y GOOSE no cambian. El mecanismo para gestionar entonces los equipos está pendiente de consensuar (capítulo~\ref{ch:servidor}).
+    \auditoria{\code{Management session established}, sin \code{Management session authorized} después} & \req{CR~7.1} \\
+  \addlinespace[4pt]\multicolumn{3}{@{}l}{\textbf{Propiedad}}\\*
+  Documentos de propiedad & La unidad solo cambia su estado con un documento de su número de serie, firmado por la clave que le corresponde y con un número de secuencia mayor que el último aceptado de su firmante. Si no, responde \rej{FORMAT}, \rej{SERIAL}, \rej{OWNER}, \rej{SIGNATURE} o \rej{SEQUENCE}, salvo las repeticiones de la fila siguiente, y nada cambia.
+    \diagnostico{\code{Claim rejected}, \code{Commissioning rejected} o \code{Release rejected}, con el motivo} & \req{CR~3.1} \\
+  Replay de documentos &
+    \cond{Reciben \rok{}, sin cambios ni otra alta ni otro evento de auditoría: la asignación vigente y la última liberación, enviadas otra vez, y, mientras la unidad tiene el mismo propietario, un voucher válido para él con un número no mayor que el último aceptado}
+    \cond{Reciben \rej{SEQUENCE}: tras una baja, la asignación anterior, y tras una liberación, un voucher de número no mayor. Ningún documento anterior devuelve la unidad a un propietario} & \req{CR~3.1} \\
+  Estado autenticado &
+    \cond{La aplicación y las herramientas solo deciden con el estado que la unidad firma sobre su challenge, o que sella en una sesión}
+    \cond{Una respuesta en claro es un indicio: un \rok{} a un documento no confirma su efecto; lo confirma el estado autenticado}
+    \cond{Ante un \comando{STATUS} sin firma, preguntan de nuevo, hasta tres intentos; ante una firma que no se verifica, o de otro número de serie, se detienen con un error}
+    \sinconstancia{con Wireshark: tras cada documento, un \comando{STATUS} con challenge, repetido mientras la respuesta llega sin firma} & \req{CR~3.1} \\
+  Cambio de la instalación & Una asignación que cambia los clientes o el servidor, la baja y la liberación cierran todas las sesiones (sección~\ref{sec:estados}).
+    \auditoria{\code{Management session closed}, con \code{recommissioned}, \code{decommissioned} o \code{released}} & \req{CR~2.1} \\
+  \addlinespace[4pt]\multicolumn{3}{@{}l}{\textbf{Firmware}}\\*
+  Paquetes de firmware & La unidad solo instala paquetes firmados con $\kp{fw}$ y de su modelo, y rechaza los demás antes de escribir nada, con el código de error \code{0x0B} (firma), \code{0x0C} (otro modelo) o \code{0x0A} (paquete mal formado). El descubrimiento da la versión que ejecuta tras el reinicio.
+    \auditoria{el inicio de la transferencia, \code{Management command accepted}}
+    \auditoria{su fin, \code{Transfer completed}, o \code{Transfer aborted} con su motivo, como \code{bad_signature}, \code{wrong_device}, \code{invalid_file} o \code{restarted}}
+    \auditoria{el resultado de la actualización, \code{Firmware rejected}, \code{Firmware write failed} o \code{Firmware write completed}} & \req{CR~3.4} \\
+  Versión del paquete & La unidad admite cualquier paquete firmado para su modelo, también de una versión anterior a la que ejecuta: impedirlo corresponde a quien tiene \derecho{FILEWRITE} (sección~\ref{sec:firmware}).
+    \auditoria{\code{Firmware write completed}, y \code{Device started}, con la versión que arranca} & \req{CR~3.4} \\
+  \addlinespace[4pt]\multicolumn{3}{@{}l}{\textbf{Auditoría}}\\*
+  Eventos auditados & Los de la sección~\ref{sec:auditoria}, con la sesión, el cliente y el usuario cuando los hay; las autorizaciones, también en el registro del servidor, con el usuario, el fingerprint de la clave de la aplicación y la hora & \req{CR~2.8} \\
+  Persistencia y timestamps & El registro sobrevive a los reinicios. Cada evento lleva el número de arranque y el tiempo desde él.
+    \auditoria{\code{Device started}, en cada arranque, con su número} & \req{CR~2.11} \\
+  Capacidad y límite de escritura & Al menos 2\,295 registros; los nuevos sustituyen a los más antiguos y la unidad sigue en servicio. Los eventos que superan el límite de escritura se cuentan. Los créditos son comunes a todos los orígenes: quien está en la red IEC~61850 puede gastarlos sin clave, y entonces los eventos siguientes de las sesiones legítimas solo se cuentan en el registro, aunque el colector los recibe en vivo. Es un límite de la red cerrada (sección~\ref{sec:auditoria}).
+    \auditoria{\code{Audit records not stored: reason=rate}, con su número, en cuanto hay crédito para él}
+    \auditoria{\code{Management handshake rejected}, con \code{client}, la MAC de origen y, en el resumen de cada segundo, su número} & \req{CR~2.9} \req{CR~2.10} \\
+\end{longtable}

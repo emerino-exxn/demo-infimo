@@ -1,0 +1,56 @@
+\begin{figure}[!htbp]
+\centering
+% Mapa de los requisitos de IEC 62443-4-2: una fila por requisito fundamental (FR), con una
+% tesela por requisito en el color de su estado en la tabla tab:iec62443, y una leyenda con el
+% número de requisitos de cada estado, que la figura cuenta. Estados: c cubierto, p parcial,
+% v previsto, x no cubierto y f fuera de alcance.
+\tikzset{
+  iecstate c/.style={fill=statuscovered!82,text=white},
+  iecstate p/.style={fill=statuspartly!82,text=white},
+  iecstate v/.style={fill=statusplanned!82,text=white},
+  iecstate x/.style={fill=statusnot!82,text=white},
+  iecstate f/.style={fill=statusout!82,text=white},
+}
+\foreach \s in {c,p,v,x,f} {\expandafter\gdef\csname iecn\s\endcsname{0}}
+\begin{tikzpicture}[
+    frnum/.style={nohyphen,anchor=north west,inner sep=0pt,font=\sffamily\scriptsize\bfseries,text=figtext},
+    frname/.style={nohyphen,anchor=north west,inner sep=0pt,font=\sffamily\scriptsize,text=figmuted},
+    tile/.style={rounded corners=1.2mm,inner sep=0pt,minimum width=7.6mm,minimum height=6mm,
+      font=\sffamily\scriptsize\bfseries},
+    swatch/.style={rounded corners=.8mm,inner sep=0pt,minimum width=4.2mm,minimum height=3.4mm},
+    legendtext/.style={nohyphen,anchor=west,inner sep=0pt,font=\sffamily\scriptsize,text=figtext}]
+\foreach \fr/\name/\reqs [count=\row] in {
+    1/{Identificación y autenticación}/{1.1/c,1.2/c,1.3/p,1.4/c,1.5/p,1.7/x,1.8/p,1.9/p,1.10/c,1.11/p,1.12/x,1.14/c},
+    2/{Control de uso}/{2.1/c,2.4/c,2.5/p,2.6/c,2.7/p,2.8/c,2.9/c,2.10/c,2.11/p,2.12/p,2.13/v},
+    3/{Integridad del sistema}/{3.1/c,3.2/c,3.3/p,3.4/p,3.5/c,3.6/c,3.7/c,3.8/c,3.9/p,3.10/c,3.11/f,3.12/c,3.13/c,3.14/v},
+    4/{Confidencialidad de los datos}/{4.1/c,4.2/p,4.3/c},
+    5/{Flujo de datos restringido}/{5.1/c},
+    6/{Respuesta a eventos}/{6.1/c,6.2/c},
+    7/{Disponibilidad de recursos}/{7.1/c,7.2/p,7.3/p,7.4/p,7.6/c,7.7/p,7.8/c}} {
+  \pgfmathsetmacro\y{-.86*(\row-1)}
+  \node[frnum] at (0,\y+.25) {FR~\fr};
+  \node[frname] at (0,\y-.05) {\name};
+  \foreach \reqnum/\st [count=\k] in \reqs {
+    \node[tile,iecstate \st] at ({4.3+.84*(\k-1)},\y) {\reqnum};
+    \expandafter\xdef\csname iecn\st\endcsname{\the\numexpr\csname iecn\st\endcsname+1\relax}
+  }
+}
+% Leyenda: cada estado, con el número de requisitos que lo tienen
+\begin{scope}[shift={(0,-6.1)}]
+  \node[swatch,iecstate c] (s1) at (.21,0) {};
+  \node[legendtext] (l1) at ([xshift=1.5mm]s1.east) {Cubierto\enspace\textbf{\iecnc}};
+  \node[swatch,iecstate p,anchor=west] (s2) at ([xshift=6mm]l1.east) {};
+  \node[legendtext] (l2) at ([xshift=1.5mm]s2.east) {Parcial\enspace\textbf{\iecnp}};
+  \node[swatch,iecstate v,anchor=west] (s3) at ([xshift=6mm]l2.east) {};
+  \node[legendtext] (l3) at ([xshift=1.5mm]s3.east) {Previsto\enspace\textbf{\iecnv}};
+  \node[swatch,iecstate x,anchor=west] (s6) at ([xshift=6mm]l3.east) {};
+  \node[legendtext] (l6) at ([xshift=1.5mm]s6.east) {No cubierto\enspace\textbf{\iecnx}};
+  \node[swatch,iecstate f,anchor=west] (s4) at ([xshift=6mm]l6.east) {};
+  \node[legendtext] (l4) at ([xshift=1.5mm]s4.east) {Fuera de alcance\enspace\textbf{\iecnf}};
+\end{scope}
+\end{tikzpicture}
+\caption[Requisitos de IEC~62443-4-2, por estado.]{Los requisitos de IEC~62443-4-2, uno por
+tesela, agrupados en una fila por requisito fundamental (FR) y coloreados según su estado en la solución. La
+leyenda da el número de requisitos de cada estado.}
+\label{fig:iec62443}
+\end{figure}

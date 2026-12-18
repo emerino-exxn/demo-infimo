@@ -1,0 +1,118 @@
+\begin{figure}[tbp]
+\centering
+% Dos caminos: arriba, el que se guarda, del evento al ring buffer de la flash, con sus créditos de
+% escritura, y de él, por una sesión sellada, al colector, su archivo y el SIEM; abajo, el que se
+% publica en vivo y no se guarda, de los eventos y los diagnósticos a las sesiones del colector.
+\tikzset{
+  % El SIEM: una pantalla con una gráfica
+  pics/siem/.style={code={
+    \draw[#1,fill=#1!10,line width=.7pt,rounded corners=.5mm] (-4.2mm,-1.4mm) rectangle (4.2mm,3.8mm);
+    \draw[#1!75,line width=.65pt,line join=round,line cap=round]
+      (-3.1mm,-.3mm)--(-1.5mm,1.3mm)--(-.1mm,.3mm)--(1.5mm,2.6mm)--(3.1mm,1.5mm);
+    \draw[#1,line width=.7pt] (0,-1.4mm)--(0,-2.5mm);
+    \draw[#1,line width=.9pt,line cap=round] (-2.1mm,-2.6mm)--(2.1mm,-2.6mm);}},
+  pics/siem/.default=diagramserver,
+  % Un archivo: hojas apiladas
+  pics/archive/.style={code={
+    \foreach \d in {1.6,.8,0}
+      \draw[#1,fill=white,line width=.6pt,rounded corners=.3mm] (-2.6mm+\d mm,-3.2mm+\d mm) rectangle (1.8mm+\d mm,2.6mm+\d mm);
+    \foreach \y in {1.2,0,-1.2}
+      \draw[#1!60,line width=.55pt,line cap=round] (-1.7mm,\y mm)--(.9mm,\y mm);}},
+  pics/archive/.default=diagramserver,
+  % Una emisión en vivo: un punto y sus ondas
+  pics/broadcast/.style={code={
+    \fill[#1] (0,0) circle (.75mm);
+    \foreach \r in {1.7,2.7}
+      \draw[#1,line width=.7pt,line cap=round] (-40:\r mm) arc[start angle=-40,end angle=40,radius=\r mm]
+        (140:\r mm) arc[start angle=140,end angle=220,radius=\r mm];}},
+  pics/broadcast/.default=diagramblue,
+}
+\begin{tikzpicture}[
+    tag/.style={nohyphen,font=\sffamily\scriptsize,text=#1!85!black,fill=#1!12,rounded corners=1.4pt,
+      inner xsep=1.6mm,inner ysep=.9mm,text height=1.6ex,text depth=.45ex,anchor=west},
+    tag/.default=diagramteal,
+    head/.style={nohyphen,font=\sffamily\scriptsize\bfseries,text=figtext,anchor=west,inner sep=0pt},
+    note/.style={nohyphen,font=\sffamily\scriptsize,text=figmuted,align=center,inner sep=1pt},
+    who/.style={nohyphen,font=\sffamily\scriptsize\bfseries,text=#1!85!black,align=center,inner sep=0pt},
+    stored/.style={->,line width=1pt,draw=black!58},
+    sealedread/.style={->,line width=1.2pt,draw=diagramteal},
+    live/.style={->,line width=1pt,draw=diagramblue!70,dash pattern=on 3pt off 2pt},
+    legendtext/.style={nohyphen,anchor=west,font=\sffamily\scriptsize,text=figtext,inner sep=0pt}]
+% INFIMO
+\draw[domain=diagramteal] (0,0) rectangle (9.05,-5.55);
+\node[domaintitle=diagramteal!85!black] at (0,0) {\figdomain{INFIMO}};
+% Eventos de auditoría
+\node[head] at (.3,-.82) {Eventos de auditoría};
+\node[tag] (e0) at (.3,-1.32) {sesión};
+\node[tag] (e1) at ([xshift=1mm]e0.east) {autorización};
+\node[tag] (e2) at ([xshift=1mm]e1.east) {arranque};
+\node[tag] (f0) at (.3,-1.86) {operación};
+\node[tag] (f1) at ([xshift=1mm]f0.east) {propiedad};
+\node[tag] (f2) at ([xshift=1mm]f1.east) {rechazo};
+\node[tag] (g0) at (.3,-2.4) {carga};
+\node[tag] (g1) at ([xshift=1mm]g0.east) {firmware};
+\path let \p1=(e2.east), \p2=(f2.east) in coordinate (ev) at ({max(\x1,\x2)+1.5mm},-1.59);
+% Créditos de escritura: un depósito de 200, que recupera uno cada 2 s
+\def\bx{5.75}
+\draw[black!45,line width=.6pt,rounded corners=.6mm] (\bx-.25,-1.0) rectangle (\bx+.25,-2.2);
+\fill[diagramteal!55,rounded corners=.4mm] (\bx-.2,-2.15) rectangle (\bx+.2,-1.45);
+\draw[stored,line width=.7pt] (\bx,-.58)--(\bx,-.96);
+\node[note,anchor=south] at (\bx,-.58) {+1 cada 2~s};
+\node[note,anchor=north] at (\bx,-2.25) {200 créditos};
+\draw[stored] (ev)--(\bx-.3,-1.59);
+% Ring buffer de la flash: los registros nuevos sustituyen a los más antiguos
+\def\rx{7.65}
+\def\ry{-1.6}
+\foreach \k in {0,...,17} {
+  \pgfmathsetmacro\a{90-20*\k}
+  \ifnum\k=17 \def\segfill{white}\else\ifnum\k=0 \def\segfill{diagramteal!85}\else\def\segfill{diagramteal!30}\fi\fi
+  \draw[draw=white,line width=.8pt,fill=\segfill] (\rx,\ry) ++(\a:.95) arc[start angle=\a,end angle=\a-20,radius=.95]
+    -- ++(\a-20:-.4) arc[start angle=\a-20,end angle=\a,radius=.55] -- cycle;}
+\draw[diagramteal!60,dash pattern=on 1.2pt off 1pt,line width=.5pt] (\rx,\ry) ++(110:.95) arc[start angle=110,end angle=90,radius=.95]
+  -- ++(90:-.4) arc[start angle=90,end angle=110,radius=.55] -- cycle;
+\draw[->,line width=.7pt,draw=diagramteal!85!black] (\rx,\ry) ++(150:1.13) arc[start angle=150,end angle=80,radius=1.13];
+\node[who=diagramteal,align=center] at (\rx,\ry) {\footnotesize 2\,295\\[-.5mm]{\tiny\mdseries registros}};
+\node[note,anchor=north] at (\rx,\ry-1.0) {ring buffer en la flash\\el nuevo sustituye\\al más antiguo};
+\draw[stored] (\bx+.3,-1.59)--(\rx-1.0,-1.59);
+% Diagnósticos, que no se guardan
+\node[head] at (.3,-3.72) {Diagnósticos};
+\node[tag=diagramblue] (d0) at (.3,-4.22) {rechazos anónimos};
+\node[tag=diagramblue] (d1) at ([xshift=1mm]d0.east) {otros resultados};
+% Publicación en vivo, sin guardar: los eventos y los diagnósticos
+\def\px{5.75}
+\pic at (\px,-4.22) {broadcast};
+\node[note,anchor=north] at (\px,-4.58) {en vivo,\\sin guardar};
+\draw[live] ([xshift=1mm]d1.east)--(\px-.4,-4.22);
+\draw[live] (3.7,-2.12) |- (\px,-3.3) -- (\px,-3.92);
+% Fuera del equipo: el colector, su archivo y el SIEM; sus sesiones, en vivo
+\pic at (11.35,-1.45) {computer};
+\node[who=diagramblue] at (11.35,-2.05) {Colector};
+\node[note,anchor=north] at (11.35,-2.2) {desde el primer\\registro sin recoger};
+\draw[sealedread] (\rx+1.0,-1.59)--(10.75,-1.59);
+\node[note,anchor=south] at (9.9,-1.55) {\sealedmark\ sesión};
+\node[note,anchor=north] at (9.75,-1.63) {\code{0x14}};
+\pic at (14.9,-.75) {archive};
+\node[who=diagramserver] at (14.9,-1.33) {Archivo};
+\node[note] at (14.9,-1.62) {JSON};
+\pic at (14.9,-2.55) {siem};
+\node[who=diagramserver] at (14.9,-3.07) {SIEM};
+\node[note] at (14.9,-3.36) {syslog, TLS};
+\draw[stored] (11.95,-1.35)--(14.3,-.85);
+\draw[stored] (11.95,-1.75)--(14.3,-2.35);
+\pic at (11.35,-4.2) {computer};
+\node[who=diagramblue] at (11.35,-4.8) {Sesiones del colector};
+\node[note,anchor=north] at (11.35,-4.95) {publicación \code{0x0D}};
+\draw[live] (\px+.4,-4.22)--(10.45,-4.22);
+% Leyenda
+\begin{scope}[shift={(0,-6.25)}]
+  \draw[stored] (0,0)--(.8,0); \node[legendtext] at (.95,0) {se guarda};
+  \draw[sealedread] (3.0,0)--(3.8,0); \node[legendtext] at (3.95,0) {lectura del ring buffer, sellada};
+  \draw[live] (8.6,0)--(9.4,0); \node[legendtext] at (9.55,0) {en vivo, sin guardar};
+\end{scope}
+\end{tikzpicture}
+\caption[Del evento al SIEM.]{Del evento al SIEM. Arriba, el camino de los eventos de auditoría:
+el equipo los guarda en la flash, según sus créditos de escritura, y el colector los entrega a su
+archivo y al SIEM. Abajo, la publicación en vivo a las sesiones del colector: la de los
+diagnósticos, que el equipo no guarda, y también la de los eventos.}
+\label{fig:auditoria}
+\end{figure}

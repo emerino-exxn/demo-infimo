@@ -1,0 +1,239 @@
+\chapter{Preparación de la puesta en marcha}
+\label{ch:preparacion}
+
+\input{figures/hoja_ruta}
+
+La puesta en marcha lleva la unidad, que llega sin propietario, hasta el servicio en la
+instalación de CIRCE en trece pasos (figura~\ref{fig:hoja-ruta}), tras preparar el puesto del
+propietario. El capítulo~\ref{ch:puesta-en-marcha} indica en cada uno quién lo ejecuta y en qué
+ordenador:
+
+\begin{itemize}
+  \item \pasoref{P0} prepara el puesto del propietario: las herramientas, el almacén y la consola.
+  \item \pasoref{P1} a \pasoref{P5} vinculan la unidad a CIRCE, con EXXN en \pasoref{P3} y
+        \pasoref{P4}. \pasoref{P5} es además el paso, propio de esta unidad, que actualiza su
+        firmware de entrega.
+  \item \pasoref{P6} a \pasoref{P10} preparan, sin la unidad, el servidor de autorización, los
+        usuarios, el ordenador de gestión, con las claves de sus dos clientes, y la asignación de la
+        unidad, que el ordenador de gestión tiene antes del primer login.
+  \item \pasoref{P11} a \pasoref{P13} dan de alta la unidad y la ponen en servicio.
+\end{itemize}
+
+Solo \pasoref{P5}, \pasoref{P11}, \pasoref{P12} y \pasoref{P13} necesitan la unidad. La figura
+dedica una fila a cada paso: lo que ocurre en una parte va en una píldora sobre su línea de vida,
+y lo que va de una parte a otra, sobre su flecha. Cada clave privada se genera donde se usa y no
+sale de allí: entre las partes solo viajan claves públicas y documentos firmados.
+
+\section{Lo que entrega EXXN}
+\label{sec:entrega}
+
+EXXN entrega la unidad (sección~\ref{sec:unidad}) y, por un enlace de SharePoint, la carpeta
+\code{INFIMO-CIRCE} (tabla~\ref{tab:entrega}). Cada subcarpeta se copia tal como está al
+ordenador que la usa: dentro de ella no se mueve ni se renombra nada, y los pasos dan las rutas
+relativas a ella. El voucher llega después, a la misma carpeta, cuando EXXN lo emite en
+\pasoref{P4}.
+
+\begin{table}[htbp]
+\centering
+\caption{Carpeta de la entrega, \code{INFIMO-CIRCE}.}
+\label{tab:entrega}
+\small
+\begin{tabularx}{\textwidth}{@{}L{91mm}Y>{\raggedright\arraybackslash\leavevmode}p{13mm}@{}}
+  \toprule
+  Ruta & Contenido & Paso \\
+  \midrule
+  \carpeta{puesto-propietario/} & Al puesto del propietario & \pasoref{P0} \\
+  \enarbol{1}{infimoadmin-0.1.0.zip} & El paquete de la herramienta del propietario, versión \code{0.1.0} (tabla~\ref{tab:herramienta}) & \pasoref{P0} \\
+  \carpeta[1]{unidad/} & Los ficheros de la unidad & \\
+  \enarbol{2}{0123485F3BB6240201.cert} & Su certificado de dispositivo & \pasoref{P1} \\
+  \enarbol{2}{infimo-i-fw_v4.0.0-dev.252+a3f646d.fwpkg} & El paquete de firmware, firmado por EXXN & \pasoref{P5} \\
+  \enarbol{2}{0123485F3BB6240201-2.voucher} & El voucher, que llega con \pasoref{P4} & \pasoref{P5} \\
+  \addlinespace[3pt]
+  \carpeta{servidor-autorizacion/} & Al servidor de autorización & \\
+  \enarbol{1}{infimo-auth-0.1.0.tar.gz} & El paquete del servidor: su instalador, su servicio y su código & \pasoref{P6} \\
+  \addlinespace[3pt]
+  \carpeta{ordenador-gestion/} & Al ordenador de gestión & \\
+  \enarbol{1}{infimo-host-3.0.0.exe} & El instalador de la aplicación de gestión, versión \code{3.0.0}: instala la aplicación y el servicio del colector, y crea sus claves en el TPM & \pasoref{P7} \\
+  \enarbol{1}{0123485F3BB6240201.cert} & El certificado de dispositivo de la unidad, para el inventario de la aplicación & \pasoref{P11} \\
+  \enarbol{1}{CIRCE-EVAL.CID} & El CID de prueba & \pasoref{P13} \\
+  \addlinespace[3pt]
+  \carpeta{wireshark/} & Al ordenador que captura & \\
+  \enarbol{1}{infimo.lua}, \code{install.ps1} & El dissector del protocolo y su instalador (sección~\ref{sec:observacion}) & \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+Nada de lo que entrega EXXN es secreto: sus claves privadas no
+salen de EXXN, y el certificado de dispositivo, el voucher y el paquete de firmware se comprueban
+con las claves públicas que las herramientas y la unidad ya llevan, $\Kp{dca}$, $\Kp{mfr}$ y
+$\Kp{fw}$.
+
+\pending{El instalador de la aplicación de gestión, \code{infimo-host-3.0.0.exe}.}
+
+Al descomprimir el paquete de la herramienta se crea la carpeta \code{infimoadmin-0.1.0}
+(tabla~\ref{tab:herramienta}), con el número de su versión. Una versión posterior llega como otro
+paquete, que se descomprime junto a ella: el almacén no está en esa carpeta y no cambia.
+
+\begin{table}[htbp]
+\centering
+\caption{Contenido del paquete \code{infimoadmin-0.1.0.zip}.}
+\label{tab:herramienta}
+\small
+\begin{tabularx}{\textwidth}{@{}L{60mm}Y>{\raggedright\arraybackslash\leavevmode}p{13mm}@{}}
+  \toprule
+  Ruta & Contenido & Paso \\
+  \midrule
+  \carpeta{infimoadmin-0.1.0/} & Los comandos se ejecutan desde esta carpeta & \pasoref{P0} \\
+  \carpeta[1]{tools/infimoadmin/} & & \\
+  \enarbol{2}{infimoadmin.py} & El almacén, la propiedad y los documentos del propietario & \pasoref{P1}--\pasoref{P9} \\
+  \enarbol{2}{update_unit.py} & La actualización puntual de la unidad & \pasoref{P5} \\
+  \enarbol{2}{credentials.py}, \code{tpm.py} & Módulos que usan las dos & \\
+  \enarbol{2}{device_ca.pub} & $\Kp{dca}$, con la que comprueban el certificado de cada equipo & \pasoref{P1} \\
+  \carpeta[1]{benchmark/} & & \\
+  \enarbol{2}{device.py} & El cliente de referencia del canal seguro, que usan las dos & \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Banco de evaluación}
+\label{sec:banco}
+
+La figura~\ref{fig:banco} sitúa en sus redes cada ordenador del banco, y la
+tabla~\ref{tab:banco} da los requisitos de cada uno. El ordenador de gestión está en las dos
+redes: la aplicación y el colector llegan a la unidad por la red IEC~61850, y la aplicación, al
+servidor de autorización por la red de gestión. El servidor y la unidad, cada uno en una sola red,
+nunca hablan entre sí. El puesto del propietario, fuera de las dos, se conecta a la red IEC~61850 en \pasoref{P5} y,
+después, solo para leer el estado de la unidad (sección~\ref{sec:herramientas}).
+
+\input{figures/banco}
+
+\begin{table}[htbp]
+\centering
+\caption{Ordenadores del banco.}
+\label{tab:banco}
+\begin{tabularx}{\textwidth}{@{}L{38mm}>{\setlength{\parskip}{1.2pt}}Y@{}}
+  \toprule
+  Ordenador & Requisitos \\
+  \midrule
+  \conicono{owner}{Puesto del propietario} &
+    \campo[15mm]{sistema}{Windows 10 u 11}
+    \campo[15mm]{Python}{3.12 o posterior, con los paquetes \code{cryptography} y \code{scapy}}
+    \campo[15mm]{captura}{Npcap, con el modo compatible con WinPcap}
+    \campo[15mm]{consola}{PowerShell con derechos de administrador, para los comandos que hablan con la unidad}
+    \campo[15mm]{red}{un adaptador Ethernet, para \pasoref{P5} y para leer el estado de la unidad} \\ \addlinespace[3pt]
+  \conicono{server}{Servidor de autorización} &
+    \campo[15mm]{sistema}{Ubuntu~24.04~LTS, u otra distribución con systemd~255 y Python~3.12}
+    \campo[15mm]{TPM}{TPM~2.0 operativo, discreto o en el firmware del procesador, que el instalador exige; sin contraseña en su owner hierarchy, como viene de fábrica}
+    \campo[15mm]{paquetes}{\code{python3-cryptography}, \code{logrotate} y \code{tpm-udev}, de la distribución; si faltan, el instalador los añade con \code{apt-get}, que necesita acceso a los repositorios de la distribución}
+    \campo[15mm]{red}{una dirección IPv4 fija}
+    \campo[15mm]{reloj}{sincronizado, por NTP} \\ \addlinespace[3pt]
+  \conicono{computer}{Ordenador de gestión} &
+    \campo[15mm]{sistema}{Windows, con un TPM~2.0 operativo, discreto o en el firmware del procesador}
+    \campo[15mm]{red}{un adaptador en cada LAN de la red PRP, A y B, o uno solo, en cualquiera de las dos\lsep acceso por IP al puerto TCP~8443 del servidor} \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+La unidad, sin CID, usa PRP. El ordenador de gestión se conecta a sus dos puertos, directamente o a
+través de switches; para la evaluación basta un adaptador, en cualquiera de
+los dos. Wireshark, con el dissector
+del protocolo, muestra cada trama de la gestión (sección~\ref{sec:observacion}) si captura en el
+propio ordenador de gestión. Si captura en otro, necesita port mirroring o un TAP entre el ordenador
+de gestión y la unidad: en una LAN con switches, un ordenador no ve las tramas dirigidas a otros.
+
+El servidor de autorización es, en la evaluación, un ordenador Linux del laboratorio que hace las
+veces del servidor central del propietario (capítulo~\ref{ch:servidor}).
+
+El puesto del propietario es un ordenador aparte, también en la evaluación: guarda la clave que
+decide qué equipos sirven en qué instalación y con qué clientes. El que permanece conectado es el
+ordenador de gestión, con la aplicación y el colector, sin la clave del propietario.
+
+\section{Nombres de la evaluación}
+
+Los pasos usan los nombres de la tabla~\ref{tab:nombres}. CIRCE puede elegir otros si los usa de
+forma coherente en todo el procedimiento.
+
+\begin{table}[htbp]
+\centering
+\caption{Nombres de la evaluación.}
+\label{tab:nombres}
+\begin{tabularx}{\textwidth}{@{}L{28mm}L{44mm}Y@{}}
+  \toprule
+  Elemento & Nombre & Dónde aparece \\
+  \midrule
+  Propietario & \code{circe} & Los almacenes; el voucher lo vincula a su clave \\
+  Instalación & \code{circe-lab} & El almacén, el servidor y la aplicación \\
+  Usuarios & \code{ingeniero1}, \code{operador1}, \code{supervisor1} & El servidor; las autorizaciones y los registros de auditoría \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+Los dos clientes no tienen nombre propio: la unidad los registra en su auditoría por el rol,
+\code{host} o \code{collector} (tabla~\ref{tab:terminos}), y los distingue por la clave.
+
+\section{Las herramientas}
+\label{sec:herramientas}
+
+\code{infimoadmin.py} guarda en una carpeta, el \emph{almacén} (tabla~\ref{tab:almacen}), las
+claves del propietario y las claves públicas de la instalación. Hace de puesto de firma del
+propietario: ejecuta sus pasos y firma las asignaciones y las liberaciones. No guarda ninguna
+clave del fabricante: comprueba el certificado de la unidad con la $\Kp{dca}$ que llevan
+las herramientas.
+
+\begin{table}[htbp]
+\centering
+\caption{Contenido del almacén del propietario.}
+\label{tab:almacen}
+\begin{tabularx}{\textwidth}{@{}L{62mm}Y@{}}
+  \toprule
+  Ruta & Contenido \\
+  \midrule
+  \enarbol{0}{config.json} & Propietario e instalación en uso, \code{circe} y \code{circe-lab} (\pasoref{P0}) \\
+  \carpeta{manufacturer/devices/} & \\
+  \carpeta[1]{0123485F3BB6240201/} & La unidad: su certificado y su último estado autenticado \\
+  \carpeta{owners/circe/} & \\
+  \enarbol{1}{owner.key}\enspace\clavesecreta & Clave del propietario, $\kp{own}$ \\
+  \enarbol{1}{owner.json} & Último número de secuencia emitido para cada equipo \\
+  \enarbol{1}{operations.jsonl} & Registro de las operaciones del propietario: cada documento firmado y el resultado de cada operación; solo se añaden líneas \\
+  \carpeta{installations/circe-lab/} & \\
+  \enarbol{1}{server.pub} & $\Kp{srv}$, que genera el TPM del servidor de autorización al instalarlo \\
+  \enarbol{1}{host.pub}, \code{collector.pub} & $\Kp{host}$ y $\Kp{col}$, que genera el TPM del ordenador de gestión \\
+  \bottomrule
+\end{tabularx}
+\par\smallskip
+{\footnotesize\raggedright \clavesecreta{} clave privada, en un fichero sin contraseña.\par}
+\end{table}
+
+El almacén del propietario guarda $\kp{own}$ en un fichero sin contraseña: quien lo copie puede dar
+de alta la unidad en otra instalación, con otros clientes. Las claves del servidor de autorización
+y de los dos clientes no están en él: cada una la genera el TPM de su ordenador, del que no sale.
+Sin $\kp{own}$, la unidad sigue en servicio, pero no puede trasladarse ni liberarse, y una clave de
+propietario perdida no se puede sustituir (tabla~\ref{tab:sucesos}). La custodia del almacén, como
+la de $\kp{own}$, es responsabilidad del propietario.
+
+El almacén registra cada número de secuencia que emite, para no repetirlo. Por eso se firma
+siempre desde un único almacén: dos copias independientes podrían dar el mismo
+número a dos documentos de la misma unidad. Una copia restaurada puede no conocer los últimos
+números emitidos: antes de firmar con ella, se lee el estado firmado de la unidad, con sus números de
+secuencia, y se destruyen los documentos preparados que no se hayan aplicado.
+
+\code{infimoadmin.py ownership 0123485F3BB6240201} lee el estado firmado de la unidad por la red:
+necesita el adaptador del puesto conectado a la red IEC~61850 y una consola con derechos de administrador. Tras
+\pasoref{P5}, con el puesto ya desconectado, el estado se lee con el puesto conectado de nuevo o,
+desde \pasoref{P11}, con la unidad en su inventario, en la aplicación de gestión.
+
+La carpeta \code{infimoadmin-0.1.0} conserva la disposición del paquete
+(tabla~\ref{tab:herramienta}), porque cada herramienta localiza a las demás por su posición en
+ella: ninguna se mueve ni se renombra.
+
+Los comandos se ejecutan en PowerShell, como administrador, desde esa carpeta, en la consola que
+prepara \pasoref{P0}; los ficheros de la unidad están junto a ella, en
+\texttt{..\textbackslash unidad}. Las herramientas toman el almacén de \code{INFIMO_HOME} o, si no está fijada,
+de \texttt{\%USERPROFILE\%\textbackslash .infimo}. El propietario y la instalación en uso
+salen de \code{INFIMO_OWNER} e \code{INFIMO_INSTALLATION}, si se fijan, o del \code{config.json} del
+almacén, que escribe \code{infimoadmin.py use} (\pasoref{P0}). No tienen valor por defecto: sin
+ellos, un comando que los necesita se detiene antes de hacer nada.
+\code{INFIMO_MGMT_LAN_A} contiene el nombre con el que \code{Get-NetAdapter} lista el adaptador del
+puesto, conectado a cualquiera de los dos puertos de la unidad. \code{infimoadmin.py status}
+muestra el almacén, el propietario y la instalación en uso, con los fingerprints de sus claves: es
+la primera comprobación antes de cada paso.

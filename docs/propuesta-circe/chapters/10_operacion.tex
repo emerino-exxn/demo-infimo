@@ -1,0 +1,134 @@
+\chapter{Operación, baja y liberación}
+\label{ch:operacion}
+
+\section{Sucesos de la instalación}
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{46mm}>{\raggedright\arraybackslash\setlength{\parskip}{1.5pt}}p{\dimexpr\textwidth-46mm-2\tabcolsep\relax}@{}}
+\caption{Qué hacer en cada suceso de la vida de la instalación.}\label{tab:sucesos}\\
+\toprule
+Suceso & Qué hacer \\
+\midrule\endfirsthead
+\caption[]{Qué hacer en cada suceso de la vida de la instalación (continuación).}\\
+\toprule
+Suceso & Qué hacer \\
+\midrule\endhead
+\bottomrule\endfoot
+  \multicolumn{2}{@{}l}{\textbf{Firmware}}\\*
+  Actualización de firmware & Nada: el propietario y el alta siguen en el elemento seguro, y el CID, en la flash \\
+  \multicolumn{2}{@{}l}{\textbf{Ordenador de gestión}}\\*
+  Ordenador de gestión nuevo, TPM borrado o placa sustituida & Las claves de sus dos clientes se pierden o cambian.
+    \numcond{1}{Instalar en él la aplicación, cuyo instalador crea las dos claves en su TPM (\pasoref{P7}), y configurar en ella el servidor y la clave del propietario (\pasoref{P10}).}
+    \numcond{2}{Importarlas en el almacén del propietario y en el servidor (\pasoref{P8}), con \texttt{-{}-replace}, que sustituye las anteriores. Los logins hechos con la clave anterior terminan en su siguiente autorización.}
+    \numcond{3}{Dar de alta de nuevo cada equipo (\pasoref{P9} y \pasoref{P11}). El alta no necesita sesión con las claves anteriores, que cada equipo sigue admitiendo hasta entonces.} \\
+  Ordenador de gestión perdido o robado &
+    \cond{Sin contraseña ni token, las sesiones de su aplicación de gestión solo obtienen \derecho{VIEW}; con la clave del colector, quien lo tenga puede leer los logs, pero no cambiar ningún equipo}
+    \cond{Un login abierto en él da autorizaciones hasta que termina, y sus sesiones autorizadas conservan sus derechos hasta que terminan (sección~\ref{sec:autorizacion-sesion}); reiniciar el servidor de autorización termina todos los logins}
+    \cond{Se sustituye por un ordenador nuevo, como en la fila anterior: la clave del nuevo, importada en el servidor, termina los logins del perdido, y las asignaciones nuevas cierran sus sesiones y dejan de admitir sus claves} \\
+  \multicolumn{2}{@{}l}{\textbf{Personas}}\\*
+  Nueva persona & \code{infimo-auth-admin user add} en el servidor \\
+  Persona que se va & \code{infimo-auth-admin user delete}, que termina sus logins; sus sesiones terminan como indica la sección~\ref{sec:autorizacion-sesion} \\
+  Cambio de rol & \code{infimo-auth-admin user role <usuario> <rol>}, efectivo desde su siguiente autorización \\
+  Contraseña olvidada & \code{infimo-auth-admin user password <usuario>} \\
+  \multicolumn{2}{@{}l}{\textbf{Servidor de autorización}}\\*
+  TPM del servidor borrado o placa sustituida & La clave del servidor se pierde, y el servidor no arranca; hasta el último paso, la unidad rechaza toda autorización.
+    \numcond{1}{Guardar aparte el registro de auditoría del servidor y, de \code{/etc/infimo-auth/store/installations/circe-lab}, \code{roles.json} y \code{users/}. Anotar además los cambios hechos en \code{/etc/infimo-auth/authserver.conf}.}
+    \numcond{2}{Desinstalar el servidor con \texttt{uninstall.sh -{}-purge}, del paquete, e instalarlo de nuevo con \texttt{install.sh circe-lab <carpeta>} (\pasoref{P6}), donde la carpeta contiene esos ficheros, que el servidor toma en lugar de los roles por defecto. Su TPM genera una clave nueva.}
+    \numcond{3}{Importar en el servidor la clave de la aplicación (\pasoref{P8}), e importar la clave nueva del servidor en el almacén del propietario, con \texttt{-{}-replace} (\pasoref{P6}), y en la aplicación, en \emph{Configuración > Servidor de autorización} (\pasoref{P10}).}
+    \numcond{4}{Dar de alta de nuevo cada equipo con la clave nueva (\pasoref{P9} y \pasoref{P11}).} \\
+  \multicolumn{2}{@{}l}{\textbf{Equipos}}\\*
+  Equipo trasladado a otra instalación del propietario & Una asignación para esa instalación (\pasoref{P9} y \pasoref{P11}); las sesiones de la instalación anterior terminan \\
+  Equipo sustituido & Dar de baja el antiguo, si funciona, y dar de alta otro del mismo propietario (\pasoref{P9} y \pasoref{P11}), sin intervención de EXXN \\
+  Placa o elemento seguro sustituidos & Es un equipo nuevo, con otro número de serie y otra clave: EXXN lo registra y lo da al propietario \\
+  Equipo que deja a su propietario & Liberarlo (sección~\ref{sec:liberacion}) \\
+  \multicolumn{2}{@{}l}{\textbf{Claves}}\\*
+  Nuevas claves de la instalación & Las del servidor, con una instalación nueva del servidor (\pasoref{P6}), o las de los clientes, con un ordenador de gestión nuevo (\pasoref{P7} y \pasoref{P8}); después, dar de alta cada equipo con ellas (\pasoref{P9} y \pasoref{P11}), sin sesión con las antiguas \\
+  Nueva clave de propietario & Liberar cada equipo con la antigua; EXXN da cada uno a la nueva con un voucher \\
+  Clave de propietario copiada &
+    \cond{Quien tenga la copia puede firmar asignaciones y liberaciones de cada equipo del propietario: darlo de alta con clientes y servidor propios, o dejarlo sin propietario. El equipo no puede revocarla}
+    \cond{Se pasa cada equipo a una clave nueva, como en la fila anterior: una vez liberado, solo acepta un voucher de EXXN, y, una vez dado a la clave nueva, rechaza con \rej{OWNER} lo que firme la copiada}
+    \cond{Hasta entonces, el estado firmado de cada equipo y su registro de auditoría muestran cada alta y cada liberación, que el propietario compara con las de su registro de operaciones} \\
+  Clave de propietario perdida &
+    \cond{Cada equipo sigue en servicio en su instalación, con sus clientes y su servidor, y admite la baja}
+    \cond{Nada más puede cambiar su propiedad: sin $\kp{own}$ no hay asignaciones (para trasladarlo, cambiar las claves de la instalación o darlo de alta tras una baja) ni liberaciones, y EXXN no puede darlo a otra clave, porque un equipo con propietario no acepta ningún voucher de otro} \\
+\end{longtable}
+
+\section{Baja}
+\label{sec:baja}
+
+\textbf{Cuándo:} el equipo deja la instalación y vuelve a la reserva de su propietario.
+\textbf{Quién:} un ingeniero cuyo rol tiene \derecho{CONFIG}, en la aplicación.
+
+En la aplicación, dar de baja la unidad. La aplicación abre su sesión, exigiendo la clave
+del certificado de la unidad, lee en ella el estado sellado, comprueba el número de serie y envía
+\comando{DECOMMISSION}, sellado. La unidad:
+
+\begin{enumerate}
+  \item escribe un registro sin la instalación, con su propietario y sus números de secuencia;
+  \item responde \rok{} y registra el evento de auditoría \code{Device decommissioned}, con la
+        sesión, su cliente y su usuario;
+  \item cierra todas las sesiones, de la aplicación y del colector, con el evento de auditoría
+        \code{Management session closed} y el motivo \code{decommissioned};
+  \item rechaza todo handshake hasta que su propietario la dé de alta de nuevo.
+\end{enumerate}
+
+Un usuario sin \derecho{CONFIG} recibe \rej{FORBIDDEN}, y nada cambia. Ninguna copia de una
+asignación anterior deshace una baja: su número de secuencia no supera el vigente.
+
+\code{Device decommissioned} llega en vivo al colector si se publica antes de que se cierre su
+sesión; si no, como los eventos posteriores, queda en la flash de la unidad hasta su siguiente alta,
+cuando lo recoge el colector de esa instalación (sección~\ref{sec:auditoria}). En la evaluación, la
+baja se comprueba con el estado firmado, en la aplicación: con propietario y sin instalación.
+
+\section{Liberación}
+\label{sec:liberacion}
+
+\textbf{Cuándo:} el equipo deja a su propietario. \textbf{Quién:} el propietario, con su clave.
+
+En el puesto del propietario, CIRCE prepara la liberación sin la unidad, como una asignación:
+
+\begin{lstlisting}
+python tools\infimoadmin\infimoadmin.py sign release 0123485F3BB6240201
+\end{lstlisting}
+
+\code{sign} deja el fichero \code{0123485F3BB6240201-<n>.release}, de 151~bytes, en la carpeta de
+la consola, desde la que se lleva al ordenador de gestión por cualquier medio. En la aplicación,
+liberar la unidad con ese fichero. La aplicación comprueba la liberación contra el estado firmado, como una asignación, la envía con
+\comando{RELEASE}, en claro, y vuelve a leer el estado firmado: la liberación surtió efecto si la
+unidad no informa de propietario. La unidad:
+
+\begin{itemize}
+  \item borra su propietario y su instalación;
+  \item conserva sus números de secuencia y, sin informar de él, el hash de la clave que la
+        liberó, solo para reconocer esa misma liberación;
+  \item registra el evento de auditoría \code{Device released} y, si estaba dada de alta, cierra
+        sus sesiones;
+  \item responde \rok{} si recibe de nuevo la misma liberación, de modo que una aplicación que
+        perdió la respuesta puede repetirla.
+\end{itemize}
+
+La liberación no necesita sesión, así que sirve también para un equipo cuya instalación perdió sus
+claves. Una unidad liberada solo acepta un voucher nuevo de EXXN, con un número mayor que el último
+que aceptó: ninguna copia del voucher de CIRCE se la devuelve.
+
+\code{Device released} llega en vivo al colector solo si la unidad estaba dada de alta y lo publica
+antes de cerrar sus sesiones. Si no (como en la evaluación, que libera la unidad tras la baja),
+queda en la flash hasta su siguiente alta, y entonces lo recoge el colector de la instalación del
+siguiente propietario. En la evaluación, la liberación se comprueba con el estado firmado
+(sección~\ref{sec:fin}).
+
+\section{Fin de la evaluación}
+\label{sec:fin}
+
+Al terminar, CIRCE borra en la aplicación el CID de prueba, operación que exige
+\derecho{FILEMNGT}; después da de baja la unidad (sección~\ref{sec:baja}) y la libera con la liberación~6
+(sección~\ref{sec:liberacion}). La unidad queda así como la recibió CIRCE, con el firmware de la
+solución: sin propietario y sin CID, con su MAC y su calibración. Sus números de secuencia no
+retroceden: conserva los últimos que aceptó, mayores que los de la entrega. El siguiente
+propietario, en la certificación, la recibe con su propio voucher, sin pasar por fábrica; si CIRCE
+quisiera seguir con ella, también necesitaría un voucher nuevo de EXXN. Las claves de CIRCE no
+sirven para nada en la unidad liberada: CIRCE puede destruir su almacén.
+
+\begin{comprobacion}
+El estado firmado de la unidad, en la aplicación, es \code{no owner}, con los números de secuencia
+del fabricante, 2, y del propietario, 6.
+\end{comprobacion}

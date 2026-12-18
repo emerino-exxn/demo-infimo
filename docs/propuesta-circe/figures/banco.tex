@@ -1,0 +1,94 @@
+\begin{figure}[tbp]
+\centering
+% Cada ordenador dentro de las redes en las que está: arriba, la de gestión, la red IP del
+% laboratorio; abajo, la IEC 61850, con LAN A y LAN B. El ordenador de gestión, con sus dos clientes, que
+% está en las dos, va a caballo entre ellas; el servidor de autorización, solo en la de gestión, y la unidad, solo en la
+% IEC 61850, en el orden de las figuras de sesión: servidor, ordenador de gestión, INFIMO. El puesto del propietario,
+% fuera de las dos, solo se conecta a la IEC 61850 en P5. Cada ordenador, en una tarjeta: su nombre, su
+% herramienta y su clave privada, con dónde la guarda: un TPM, el chip, o su almacén, la carpeta.
+\tikzset{
+  % Una carta cerrada y sellada: la gestión del equipo
+  pics/sealedmail/.style={code={
+    \draw[#1,fill=#1!14,line width=.6pt,line join=round] (-3.0mm,-2.0mm) rectangle (3.0mm,2.0mm);
+    \draw[#1,line width=.55pt,line join=round] (-3.0mm,2.0mm)--(0,-.2mm)--(3.0mm,2.0mm);
+    \fill[white] (2.7mm,-1.75mm) circle (1.55mm);
+    \pic at (2.7mm,-1.85mm) {padlock=#1};}},
+  pics/sealedmail/.default=diagramteal,
+}
+\begin{tikzpicture}[
+    card/.style={nohyphen,draw=#1!65,fill=white,line width=.7pt,rounded corners=1.8mm,inner xsep=1.6mm,
+      inner ysep=1.3mm,anchor=north west,font=\sffamily\scriptsize,text=figtext,align=left},
+    netband/.style 2 args={draw=#1,fill=#2,line width=.6pt,rounded corners=2.5mm},
+    nettitle/.style={anchor=north west,inner sep=2mm,font=\sffamily\scriptsize\bfseries,text=#1!90!black},
+    netsub/.style={nohyphen,anchor=west,font=\sffamily\scriptsize,text=#1!80!black,inner sep=0pt},
+    ipline/.style={line width=2pt,draw=diagramblue!60,line cap=round},
+    lan/.style={line width=2pt,draw=diagramteal!60,line cap=round},
+    lanname/.style={font=\sffamily\scriptsize\bfseries,text=diagramteal!90!black,inner sep=1pt,anchor=west},
+    ipwire/.style={line width=1pt,draw=diagramblue!75},
+    lanwire/.style={line width=1pt,draw=diagramteal},
+    ownerwire/.style={line width=.9pt,draw=diagramserver,dash pattern=on 3pt off 1.8pt},
+    capwire/.style={line width=.9pt,draw=black!50,dash pattern=on 1pt off 1.3pt},
+    wirelabel/.style={nohyphen,font=\sffamily\scriptsize,text=#1,align=left,inner sep=1pt},
+    wirelabel/.default=figmuted]
+% Contenido de una tarjeta de <ancho>: el pictograma, el nombre y la herramienta, y debajo, la clave
+% privada con dónde la guarda: \cardhead{<ancho>}{<pictograma>}{<nombre>}{<herramienta>},
+% \cardkey{<color>}{<clave>}{<dónde>}, con \tpm{<color>} o \store{<color>}
+\newcommand{\cardhead}[4]{\begin{tabular}{@{}m{8.4mm}@{}>{\raggedright\arraybackslash}m{#1}@{}}
+  \tikz[sharp corners]\pic[scale=.82]{#2}; & {\footnotesize\bfseries #3}\\[-.3mm] & {\color{figmuted}#4}\end{tabular}}
+\newcommand{\tpm}[1]{\tikz[sharp corners,baseline=-.65ex]\pic[scale=.5]{chip=#1};\,TPM~2.0}
+\newcommand{\store}[1]{\tikz[sharp corners,baseline=-.55ex]\pic{folder=#1};\,almacén}
+\newcommand{\cardkey}[3]{\par\vspace{1.1mm}\tikz[baseline=-.6ex]\pic{privkey=#1};\,#2\hfill{\color{figmuted}#3}}
+% Redes
+\def\ip{-.88}
+\def\la{-6.2}
+\def\lb{-6.53}
+\draw[netband={diagramblue!40}{psblue}] (0,0) rectangle (15.95,-2.98);
+\node[nettitle=diagramblue] (ot) at (0,0) {\figdomain{Red de gestión}};
+\node[netsub=diagramblue] at ([xshift=1mm]ot.east) {red IP del laboratorio};
+\draw[netband={diagramteal!45}{plgreen}] (0,-3.28) rectangle (15.95,-6.82);
+\node[nettitle=diagramteal] at (0,-3.28) {\figdomain{Red IEC~61850}};
+\draw[ipline] (2.15,\ip)--(10.5,\ip);
+\draw[lan] (1.15,\la)--(15.7,\la);
+\draw[lan] (1.15,\lb)--(15.7,\lb);
+\node[lanname] at (.18,\la) {LAN A};
+\node[lanname] at (.18,\lb) {LAN B};
+% Servidor de autorización, solo en la red de gestión
+\node[card=diagramserver,text width=34mm] (srv) at (.3,-1.12) {\cardhead{25.6mm}{server}{Servidor de autorización}{usuarios y roles}
+  \cardkey{diagramserver}{$\kp{srv}$}{\tpm{diagramserver}}};
+% El ordenador de gestión, con sus dos clientes, a caballo entre las dos redes
+\node[card=diagramblue,text width=40mm] (pg) at (4.55,-2.38) {\cardhead{31.6mm}{computer}{Ordenador de gestión}{aplicación de gestión y colector}
+  \cardkey{diagramblue}{$\kp{host}$, $\kp{col}$}{\tpm{diagramblue}}};
+% INFIMO-I, solo en la red IEC 61850
+\node[card=diagramteal,text width=27mm] (dev) at (12.95,-3.62) {\cardhead{18.6mm}{unit}{INFIMO-I}{sin CID\lsep PRP}\par\vspace{1.9mm}%
+  \tikz[baseline=(a.base)]{\node[draw=diagramochre!70,fill=diagramochre!8,rounded corners=1mm,inner xsep=1.4mm,
+      inner ysep=1.4mm,text width=18mm,align=left,font=\sffamily\scriptsize,text=figtext] (a)
+      {\tikz[baseline=-.6ex]\pic{privkey=diagramteal};\,$\kp{dev}$};
+    \node[font=\sffamily\tiny\bfseries,text=diagramochre!85!black,fill=white,inner xsep=.5mm,inner ysep=0pt,
+      anchor=west] at ([xshift=1.2mm]a.north west) {ATECC608C};}};
+% Wireshark, opcional: en el ordenador de gestión, o con port mirroring o un TAP
+\pic at (1.62,-4.25) {eye};
+\node[wirelabel=figtext,anchor=west,font=\sffamily\scriptsize\bfseries] at (2.1,-4.13) {Wireshark};
+\node[wirelabel,anchor=north west] at (2.1,-4.32) {dissector de INFIMO;\\port mirroring o TAP,\\o en el ordenador\\de gestión};
+\draw[capwire] (1.62,-4.52)--(1.62,\la) node[dot] {};
+% Puesto del propietario, fuera de las redes
+\node[card=diagramserver,text width=34mm] (own) at (4.55,-7.22) {\cardhead{25.6mm}{owner}{Puesto del propietario}{\code{infimoadmin.py}}
+  \cardkey{diagramserver}{$\kp{own}$}{\store{diagramserver}}};
+% Conexiones a la red de gestión
+\foreach \n in {srv,pg} \draw[ipwire] (\n.north)--(\n.north|-0,\ip) node[dot,fill=diagramblue] {};
+\node[wirelabel=diagramblue!85!black,anchor=south west] at (6.75,\ip+.08) {HTTPS, TLS~1.3: login y autorizaciones};
+% Conexiones a la red IEC 61850
+\foreach \n in {pg,dev} {
+  \draw[lanwire] ([xshift=-1.5mm]\n.south)--([xshift=-1.5mm]\n.south|-0,\la) node[dot,fill=diagramteal] {};
+  \draw[lanwire] ([xshift=1.5mm]\n.south)--([xshift=1.5mm]\n.south|-0,\lb) node[dot,fill=diagramteal] {};}
+\pic[scale=1.15] at (10.7,-4.55) {sealedmail};
+\node[wirelabel=diagramteal!85!black,anchor=north,align=center] at (10.7,-4.9) {gestión del equipo:\\tramas selladas, sin IP};
+\draw[ownerwire] ([xshift=11mm]own.north)--([xshift=11mm]own.north|-0,\la) node[dot,fill=diagramserver] {};
+\node[wirelabel,anchor=west] at ([xshift=12.4mm,yshift=2.3mm]own.north) {solo en P5};
+\end{tikzpicture}
+\caption[Banco de evaluación.]{Banco de evaluación, con cada ordenador en las redes en las que
+está. Cada tarjeta da el nombre del ordenador, su función y su clave privada, con el lugar donde
+la guarda.
+El puesto del propietario guarda la clave privada del propietario, y solo se conecta a la red
+IEC~61850 en \pasoref{P5}; sus documentos llegan al ordenador de gestión en ficheros.}
+\label{fig:banco}
+\end{figure}

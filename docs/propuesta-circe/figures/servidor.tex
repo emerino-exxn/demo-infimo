@@ -1,0 +1,57 @@
+\begin{figure}[tbp]
+\centering
+% Solo la aplicación de gestión usa el servidor: el colector no tiene usuario
+\renewcommand{\hsclientname}{Aplicación de gestión}
+\renewcommand{\hsclientkey}{TPM: $\kp{host}$}
+\begin{tikzpicture}
+\def\S{1.6}
+\def\H{6.6}
+\def\D{10.75}
+\hsparties{\S}{\H}{\D}
+\begin{scope}[on background layer]
+  \foreach \x in {\S,\H} \draw[seqlife] (\x,-1.62)--(\x,-17.15);
+  \draw[seqlife] (\D,-1.72)--(\D,-17.15);
+\end{scope}
+% 1. Login: la aplicación comprueba el servidor por su clave antes de enviarle la contraseña
+\seqstep{-1.95}{0}{15.95}{1}{Login}
+\hsmsg[serverflow]{-3.15}{\H}{\S}{/hello}{nonce $n_c$}
+\hsmsg[serverflow]{-3.95}{\S}{\H}{respuesta}{nonce $n_s$ y $\sg{bind}$}
+\node[hsbox=diagramblue!75,anchor=north east] at (\H-.18,-4.02) {\hsacts{diagramblue}{%
+  \hsa{comprueba}{$\sg{bind}$ con $\Kp{srv}$}
+  \hsa{fija}{el certificado TLS}}};
+\hsmsg[serverflow]{-5.9}{\H}{\S}{/login}{$n_s$, usuario, contraseña y $\sg{login}$}
+\node[hsbox=diagramserver!80,anchor=north west] at (\S+.18,-5.97) {\hsacts{diagramserver}{%
+  \hsa{comprueba}{el nonce}
+  \hsa{comprueba}{$\sg{login}$ con la $\Kp{host}$ registrada}
+  \hsa{limita}{los intentos}
+  \hsa{comprueba}{la contraseña}}};
+\hsmsg[serverflow]{-8.45}{\S}{\H}{token}{válido 12~horas}
+% 2. Sesión con INFIMO
+\seqstep{-8.85}{0}{15.95}{2}{Sesión con INFIMO}
+\draw[seqplain,<->] (\H,-10.05)--(\D,-10.05);
+\node[hsmsg] at ($(\H,-10.05)!.5!(\D,-10.05)+(0,.03)$)
+  {{\color{figtext}\bfseries Handshake} (figura~\ref{fig:handshake})\\$H$ y $A$};
+\node[hsbox=diagramblue!75,anchor=north east] at (\H-.18,-9.45) {\hsacts{diagramblue}{%
+  \hsa{comprueba}{$\Kp{dev}$, la de su certificado}}};
+% 3. Autorización de la sesión
+\seqstep{-10.4}{0}{15.95}{3}{Autorización de la sesión}
+\hsmsg[serverflow]{-11.7}{\H}{\S}{/authorize}{token, $H$ y $A$}
+\node[hsbox=diagramserver!80,anchor=north west] at (\S+.18,-11.77) {\hsacts{diagramserver}{%
+  \hsa{comprueba}{$\Kp{host}$ en $H$, la del login}
+  \hsa{calcula}{$h_T$, de $H$ y $A$}
+  \hsa{firma}{$\sg{srv}$: usuario, derechos y $h_T$}}};
+\hsmsg[serverflow]{-14.0}{\S}{\H}{autorización}{usuario, derechos y $\sg{srv}$}
+\node[hsbox=diagramblue!75,anchor=north east] at (\H-.18,-14.07)
+  {\hsacts{diagramblue}{\hsa{comprueba}{$\sg{srv}$ con $\Kp{srv}$}}};
+\hsmsg[seqsealedline]{-14.9}{\H}{\D}{\sealedmark~\comando{AUTHORIZE}}{la autorización}
+\hsdev{\D}{-14.95}{\hsa{comprueba}{$\sg{srv}$ con $\Kp{srv}$}}{}
+\hsno{\D}{-15.49}{AUTH}
+\hsmsg[seqsealedline]{-16.95}{\D}{\H}{\sealedmark~\rok}{derechos concedidos}
+\hslegend{-17.7}
+\end{tikzpicture}
+\caption[Login de una persona y autorización de una sesión.]{Login de una
+persona y autorización de una sesión de la aplicación de gestión. El servidor nunca habla con el
+equipo: la aplicación lleva la autorización, y el equipo confía en la firma del servidor, no en
+ella.}
+\label{fig:servidor}
+\end{figure}
